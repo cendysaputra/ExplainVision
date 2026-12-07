@@ -54,21 +54,28 @@ def results_table(metrics: dict[str, Any], run_link: str, *, allow_draft: bool =
         f"run [{metrics.get('run_id')}]({run_link})."
     )
     lines.append("")
-    lines.append(
+    pointing = metrics.get("pointing_game", {}).get("status") == "ran"
+    header = (
         "| Method | Deletion AUC (lower is better) | Insertion AUC (higher is better) "
         "| Spearman after full randomization | Median seconds per image |"
     )
-    lines.append("| --- | --- | --- | --- | --- |")
+    lines.append(header + (" Pointing game |" if pointing else ""))
+    lines.append("| --- | --- | --- | --- | --- |" + (" --- |" if pointing else ""))
     stage_name = None
     for name, data in metrics.get("methods", {}).items():
         curves = data["predicted_class"]
         stage_name, rho = _last_stage(data.get("randomization", {}))
         runtime = data.get("runtime", {})
-        lines.append(
+        row = (
             f"| {LABELS.get(name, name)} | {_fmt(curves.get('deletion_auc_mean'))} "
             f"| {_fmt(curves.get('insertion_auc_mean'))} | {_fmt(rho, 2)} "
             f"| {_fmt(runtime.get('median_seconds'), 2)} |"
         )
+        if pointing:
+            game = data.get("pointing_game", {})
+            row += f" {_fmt(game.get('score'), 2)} ({game.get('hits', 0)}/"
+            row += f"{game.get('hits', 0) + game.get('misses', 0)}) |"
+        lines.append(row)
     first: dict[str, Any] = next(iter(metrics.get("methods", {}).values()), {})
     device = first.get("runtime", {}).get("device", "n/a")
     lines.append("")
@@ -78,4 +85,11 @@ def results_table(metrics: dict[str, Any], run_link: str, *, allow_draft: bool =
         f"{f' (`{stage_name}`)' if stage_name else ''}; a value near zero means the map changed "
         f"with the weights. Runtime is on {device}."
     )
+    if pointing:
+        header = metrics["pointing_game"]
+        lines.append(
+            f"The pointing game used {header.get('images_with_region')} images with regions from "
+            f"`{header.get('regions_file')}` and a tolerance of "
+            f"{header.get('tolerance_pixels', 0)} pixels; the score is hits over hits plus misses."
+        )
     return "\n".join(lines) + "\n"

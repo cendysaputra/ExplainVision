@@ -47,3 +47,24 @@ def test_load_metrics_reads_a_run_directory(tmp_path):
     assert load_metrics(tmp_path)["run_id"] == "r"
     with pytest.raises(FileNotFoundError):
         load_metrics(tmp_path / "nope")
+
+
+def test_a_run_with_regions_gets_a_pointing_column():
+    metrics = _metrics()
+    metrics["pointing_game"] = {
+        "status": "ran",
+        "images_with_region": 2,
+        "regions_file": "boxes.json",
+        "tolerance_pixels": 0,
+    }
+    for method in metrics["methods"].values():
+        method["pointing_game"] = {"score": 0.5, "hits": 1, "misses": 1}
+    table = results_table(metrics, "eval/runs/r1")
+    assert "Pointing game |" in table
+    assert "| Grad-CAM | 0.212 | 0.600 | 0.05 | 0.04 | 0.50 (1/2) |" in table
+    assert "`boxes.json`" in table
+
+
+def test_without_regions_there_is_no_pointing_column():
+    metrics = _metrics() | {"pointing_game": {"status": "not_run"}}
+    assert "Pointing" not in results_table(metrics, "eval/runs/r1")
