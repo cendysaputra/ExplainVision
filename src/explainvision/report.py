@@ -126,3 +126,40 @@ def agreement_table(metrics: dict[str, Any]) -> str:
         )
     lines += ["", "Agreement between methods describes the maps; it is not a correctness score."]
     return "\n".join(lines) + "\n"
+
+
+def comparison_table(runs: dict[str, dict[str, Any]], *, allow_draft: bool = False) -> str:
+    """Deletion and insertion AUC per method across several runs, one column pair per run.
+
+    ``runs`` maps a link (the run directory) to its metrics. Runs that are
+    not reportable are refused unless ``allow_draft`` is set, as for one run.
+    """
+    if not runs:
+        raise ValueError("no runs to compare")
+    drafts = [m.get("run_id") for m in runs.values() if not m.get("reportable")]
+    if drafts and not allow_draft:
+        raise NotReportableError(f"not reportable: {', '.join(str(d) for d in drafts)}")
+    methods: list[str] = []
+    for metrics in runs.values():
+        for name in metrics.get("methods", {}):
+            if name not in methods:
+                methods.append(name)
+    lines = ["**DRAFT: includes runs that are not reportable.**", ""] if drafts else []
+    header = "| Method |"
+    rule = "| --- |"
+    for link, metrics in runs.items():
+        model = metrics.get("model", {}).get("name", "?")
+        header += f" [{metrics.get('run_id')}]({link}) {model}: deletion / insertion |"
+        rule += " --- |"
+    lines += [header, rule]
+    for name in methods:
+        row = f"| {LABELS.get(name, name)} |"
+        for metrics in runs.values():
+            curves = metrics.get("methods", {}).get(name, {}).get("predicted_class", {})
+            row += (
+                f" {_fmt(curves.get('deletion_auc_mean'))} / "
+                f"{_fmt(curves.get('insertion_auc_mean'))} |"
+            )
+        lines.append(row)
+    lines += ["", "Deletion: lower is better. Insertion: higher is better. Predicted class."]
+    return "\n".join(lines) + "\n"

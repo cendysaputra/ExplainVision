@@ -105,3 +105,24 @@ def test_intervals_are_shown_next_to_the_means_when_recorded():
     table = results_table(metrics, "eval/runs/r1")
     assert "| Grad-CAM | 0.200 [0.150, 0.250] | 0.600 [0.550, 0.650] |" in table
     assert "bootstrap interval" in table
+
+
+def test_comparison_table_puts_runs_side_by_side():
+    from explainvision.report import comparison_table
+
+    a = _metrics()
+    b = _metrics() | {"run_id": "r2", "model": {"name": "ConvNeXt"}}
+    b["methods"] = {"gradcam": a["methods"]["gradcam"]}
+    table = comparison_table({"eval/runs/r1": a, "eval/runs/r2": b})
+    assert "[r1](eval/runs/r1) ResNet-50" in table and "[r2](eval/runs/r2) ConvNeXt" in table
+    assert "| Grad-CAM | 0.212 / 0.600 | 0.212 / 0.600 |" in table
+    assert "| Saliency | 0.212 / 0.600 | n/a / n/a |" in table
+
+
+def test_comparison_refuses_unreportable_runs_unless_drafted():
+    from explainvision.report import comparison_table
+
+    runs = {"a": _metrics(reportable=False)}
+    with pytest.raises(NotReportableError, match="r1"):
+        comparison_table(runs)
+    assert comparison_table(runs, allow_draft=True).startswith("**DRAFT")

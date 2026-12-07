@@ -72,3 +72,26 @@ def test_summarize_run_refuses_a_draft_unless_asked(tmp_path, capsys):
     assert "did not finish" in capsys.readouterr().err
     assert module.main([str(tmp_path), "--draft"]) == 0
     assert capsys.readouterr().out.startswith("**DRAFT")
+
+
+def test_compare_runs_reads_each_run_directory(tmp_path, capsys):
+    import json
+
+    module = _load("compare_runs")
+    for name in ("a", "b"):
+        (tmp_path / name).mkdir()
+        (tmp_path / name / "metrics.json").write_text(
+            json.dumps(
+                {
+                    "run_id": name,
+                    "reportable": True,
+                    "model": {"name": f"model-{name}"},
+                    "methods": {"saliency": {"predicted_class": {"deletion_auc_mean": 0.3}}},
+                }
+            )
+        )
+    assert module.main([str(tmp_path / "a"), str(tmp_path / "b")]) == 0
+    out = capsys.readouterr().out
+    assert "model-a" in out and "model-b" in out
+    assert "| Saliency | 0.300 / n/a | 0.300 / n/a |" in out
+    assert module.main([str(tmp_path / "missing")]) == 2
