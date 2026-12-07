@@ -8,6 +8,7 @@ of these, run as written, with its run directory kept.
 | `download_cifar10.py` | The CIFAR-10 test split under `data/` (gitignored). |
 | `run_explanations.py` | `runs/<run-id>/`: `config.yaml`, `metrics.json`, `eval.log`, `environment.txt`, `figures/`. |
 | `build_failure_manifest.py` | `manifests/<model>_failures.json`, read by the app's gallery tab. |
+| `summarize_run.py` | Nothing; prints the README results table from one run's `metrics.json`. |
 | `inspect_checkpoint.py` | Nothing; prints how a weight file compares with a config. |
 
 ## A run directory
