@@ -14,11 +14,30 @@ import matplotlib.pyplot as plt  # noqa: E402
 from matplotlib.figure import Figure  # noqa: E402
 
 from explainvision.explainers import LABELS  # noqa: E402
+from explainvision.metrics.agreement import top_mask  # noqa: E402
 from explainvision.metrics.deletion import Curve  # noqa: E402
 from explainvision.metrics.pointing import is_hit, peak  # noqa: E402
 from explainvision.metrics.randomization import RandomizationResult  # noqa: E402
 from explainvision.pipeline import ImageReport  # noqa: E402
-from explainvision.utils.overlay import overlay, show_grid  # noqa: E402
+from explainvision.utils.overlay import outline, overlay, show_grid  # noqa: E402
+
+
+def highlight(
+    image: np.ndarray,
+    heatmap: np.ndarray,
+    alpha: float = 0.5,
+    colormap: str = "turbo",
+    outline_top: float | None = None,
+) -> np.ndarray:
+    """The overlay, with the edge of the map's top ``outline_top`` fraction drawn in white.
+
+    ``None`` draws the plain overlay. The outline marks where the map is
+    highest; it is not a segmentation of the object.
+    """
+    picture = overlay(image, heatmap, alpha, colormap)
+    if outline_top is None:
+        return picture
+    return outline(picture, top_mask(heatmap, outline_top))
 
 
 def comparison_figure(
