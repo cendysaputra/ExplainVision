@@ -74,3 +74,13 @@ jobs:
           key: torchvision-weights-${{ hashFiles('configs/*.yaml') }}
       # Downloads ResNet-50 and EfficientNet-B0 weights from torchvision.
       - run: python -m pytest -m pretrained
+      # An end-to-end evaluation on two synthetic images. It checks that the
+      # script and the run directory work with real weights; the numbers are
+      # not a result and the directory is thrown away with the runner.
+      - name: Smoke-test eval/run_explanations.py
+        run: |
+          mkdir -p "$RUNNER_TEMP/images"
+          python -c "import numpy as np; from PIL import Image; import sys; rng = np.random.default_rng(0); [Image.fromarray(rng.integers(0, 255, (256, 256, 3), dtype=np.uint8)).save(f'{sys.argv[1]}/img{i}.png') for i in range(2)]" "$RUNNER_TEMP/images"
+          python eval/run_explanations.py --config configs/resnet50.yaml --image-dir "$RUNNER_TEMP/images" --num-images 2 --methods gradcam saliency --runs-dir "$RUNNER_TEMP/runs" --run-id smoke
+          python -c "import json, sys; m = json.load(open(sys.argv[1])); assert m['finished'], m; assert not m['incomplete_methods'], m; print('reportable:', m['reportable'], m['not_reportable_because'])" "$RUNNER_TEMP/runs/smoke/metrics.json"
+          ls "$RUNNER_TEMP/runs/smoke" "$RUNNER_TEMP/runs/smoke/figures"
