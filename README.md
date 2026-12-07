@@ -54,6 +54,7 @@ Feature maps, gradients, the target layer, class activation maps, and the compar
 - Show the raw map at its native grid beside the upsampled overlay, so a 7x7 Grad-CAM does not pass for a segmentation.
 - Build heatmaps with Grad-CAM, Grad-CAM++, Score-CAM, Integrated Gradients, and saliency maps.
 - Turn on LIME, KernelSHAP or GradientSHAP over a fixed grid of regions when the slower surrogates are wanted.
+- Add XGrad-CAM, HiResCAM, LayerCAM or the class-agnostic Eigen-CAM to a config when you want more of the CAM family beside the core five.
 - Overlay each heatmap on the image and compare the methods side by side.
 - Switch model: the VisionClassify CIFAR-10 CNN, or an ImageNet-pretrained torchvision model (ResNet-50 and EfficientNet to start).
 - Choose the class to explain: the top prediction, another class in the top-k, or the true label when the image comes from a labeled set.
@@ -80,7 +81,7 @@ No accuracy is listed above. A figure for any of these checkpoints will be quote
 | --- | --- |
 | Language | Python 3.10+ |
 | Models | [PyTorch](https://pytorch.org/), [torchvision](https://pytorch.org/vision/) |
-| Class activation maps | [pytorch-grad-cam](https://github.com/jacobgil/pytorch-grad-cam) (jacobgil): Grad-CAM, Grad-CAM++, Score-CAM |
+| Class activation maps | [pytorch-grad-cam](https://github.com/jacobgil/pytorch-grad-cam) (jacobgil): Grad-CAM, Grad-CAM++, Score-CAM, and optionally XGrad-CAM, HiResCAM, LayerCAM, Eigen-CAM |
 | Input attributions | [Captum](https://captum.ai/): Integrated Gradients, saliency, and SHAP variants |
 | Image handling | [OpenCV](https://opencv.org/) |
 | Figures | [matplotlib](https://matplotlib.org/) |
