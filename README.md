@@ -2,7 +2,8 @@
 
 **See why an image classifier made its prediction.**
 
-![Status](https://img.shields.io/badge/status-plan%20%2F%20WIP-8a8f98)
+![Status](https://img.shields.io/badge/status-working%2C%20no%20results%20yet-2f7d4a)
+[![CI](https://github.com/cendysaputra/ExplainVision/actions/workflows/ci.yml/badge.svg)](https://github.com/cendysaputra/ExplainVision/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB)
 ![PyTorch](https://img.shields.io/badge/PyTorch-torchvision-EE4C2C)
 ![Streamlit](https://img.shields.io/badge/demo-Streamlit-FF4B4B)
@@ -12,7 +13,7 @@ ExplainVision is a learning and portfolio project in explainable image classific
 
 It is the follow-up to [VisionClassify](https://github.com/cendysaputra/VisionClassify), which classifies CIFAR-10 images with a CNN. It sits beside [AudioScope](https://github.com/cendysaputra/AudioScope) (spectrogram classification with Grad-CAM), [VecScope](https://github.com/cendysaputra/VecScope) (an embedding explorer), and [DetectIt](https://github.com/cendysaputra/DetectIt) (object detection), all under [github.com/cendysaputra](https://github.com/cendysaputra).
 
-This commit is the plan and the pipeline figure. No model has been run here, and the [Results](#results) section will stay free of scores until the rules in [PLAN.md](PLAN.md) are met.
+The code in this repository runs: the explainers, the evaluation harness and the demo page are tested on Linux, Windows and macOS. No evaluation run has been committed yet, so the [Results](#results) section stays free of scores until the rules in [PLAN.md](PLAN.md) are met.
 
 ## Overview
 
@@ -23,11 +24,11 @@ A classifier returns a class and a confidence. That pair does not say which pixe
 - For a chosen class, it builds a heatmap with more than one method.
 - Each heatmap is shown beside the others and overlaid on the image.
 
-The methods planned for the first version are Grad-CAM, Grad-CAM++, Score-CAM, Integrated Gradients, and saliency maps. LIME and SHAP come after those, because they are slower and answer a slightly different question: a local surrogate, or a game-theoretic attribution, rather than a class activation map.
+The core methods are Grad-CAM, Grad-CAM++, Score-CAM, Integrated Gradients, and saliency maps. LIME, KernelSHAP and GradientSHAP are available but off by default, because they are slower and answer a slightly different question: a local surrogate, or a game-theoretic attribution, rather than a class activation map.
 
 Two model families are in scope. The first is the CIFAR-10 CNN from VisionClassify, so the explanations start on a small model from the same series of projects. The second is an ImageNet-pretrained torchvision network, such as ResNet-50 or EfficientNet, so the same methods can be shown on higher-resolution photographs. The second family is there for the explanation, and this repository does not claim a new ImageNet accuracy.
 
-A model-failure gallery will show heatmaps on images the classifier got wrong. The set comes from an evaluation manifest, so the gallery is a sample of the model's mistakes rather than a hand-picked set of flattering cases.
+A model-failure gallery shows heatmaps on images the classifier got wrong. The set comes from an evaluation manifest, so the gallery is a sample of the model's mistakes rather than a hand-picked set of flattering cases.
 
 ## How it works
 
@@ -40,7 +41,7 @@ Blue boxes are the classification path. Tan boxes are the explanation path. The 
 3. **CNN classifier.** A forward pass through the selected network.
 4. **Prediction (top-k).** The top classes and their confidences, from the label set that belongs to the loaded model.
 5. **CNN target-layer activations + gradients.** For the class being explained, the explanation reads the spatial activations of a chosen convolutional layer and the gradients of the class score at that layer. Integrated Gradients and saliency attribute the input pixels instead, and they still leave the CNN along this branch. The method decides what it reads.
-6. **Explanation method.** Grad-CAM, Grad-CAM++, Score-CAM, Integrated Gradients, saliency, and, later, LIME or SHAP.
+6. **Explanation method.** Grad-CAM, Grad-CAM++, Score-CAM, Integrated Gradients, saliency, and, when turned on, LIME or SHAP.
 7. **Heatmap.** One single-channel map, upsampled to the image.
 8. **Overlay on image.** The heatmap drawn on the original image, next to the other methods.
 
@@ -50,14 +51,16 @@ Feature maps, gradients, the target layer, class activation maps, and the compar
 
 - Upload an image and run a CNN forward pass.
 - Show the top-k predicted classes with confidences.
+- Show the raw map at its native grid beside the upsampled overlay, so a 7x7 Grad-CAM does not pass for a segmentation.
 - Build heatmaps with Grad-CAM, Grad-CAM++, Score-CAM, Integrated Gradients, and saliency maps.
-- Add LIME and a SHAP variant once the core methods are in place.
+- Turn on LIME, KernelSHAP or GradientSHAP over a fixed grid of regions when the slower surrogates are wanted.
 - Overlay each heatmap on the image and compare the methods side by side.
 - Switch model: the VisionClassify CIFAR-10 CNN, or an ImageNet-pretrained torchvision model (ResNet-50 and EfficientNet to start).
 - Choose the class to explain: the top prediction, another class in the top-k, or the true label when the image comes from a labeled set.
-- Choose the target layer, with a documented default for each architecture.
+- Choose the target layer, with a documented default for each architecture. A CAM method pointed at a layer with no spatial grid stops with a message that names the layer.
 - A model-failure gallery of heatmaps on misclassified images, taken from an `eval/` manifest.
-- A Streamlit demo that calls the same preprocessing and explainer code as the evaluation scripts.
+- A Streamlit demo that calls the same preprocessing and explainer code as the evaluation scripts, and a command-line `explainvision explain` that does too.
+- An evaluation harness for deletion and insertion AUC, the randomization sanity check, and runtime, which marks a run reportable only when it meets the rules in PLAN.md.
 
 ## Models and datasets
 
