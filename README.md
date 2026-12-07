@@ -113,21 +113,51 @@ ExplainVision/
 
 ## Getting started
 
-**Status: planned / work in progress.** This commit is documentation only. There is no `pyproject.toml`, no `requirements.txt`, no installable package, and no Streamlit app. The commands below are the interface later commits will add. Running them on this commit will fail, because the files do not exist yet.
+**Status: working code, no reported results yet.** The package, the five core explainers (plus optional LIME and SHAP), the evaluation harness, the failure-gallery manifest and the Streamlit page are in the tree, with tests on Linux, Windows and macOS. ResNet-50 and EfficientNet-B0 load torchvision's ImageNet weights. The VisionClassify CIFAR-10 CNN needs its weight file and a pinned config before it can run; see [the CIFAR-10 model](#the-cifar-10-model).
+
+Install (Python 3.10 or newer):
 
 ```bash
 python -m venv .venv
-source .venv/bin/activate
+source .venv/bin/activate          # Windows: .venv\Scripts\activate
 pip install -e ".[app,dev]"
-
-streamlit run app/streamlit_app.py
+explainvision check                # library versions this install will record
 ```
 
-When the evaluation harness exists, a run will look like the line below. The script, not a person editing a file, will write the log and the metrics JSON. That entry point is not in the tree yet.
+Explain one image from the command line. The first run downloads the torchvision weights.
 
 ```bash
-python eval/run_explanations.py --config configs/cifar10_cnn.yaml --out eval/runs/<run-id>
+explainvision explain photo.jpg --config configs/resnet50.yaml --out explanation.png
+explainvision explain photo.jpg --config configs/efficientnet.yaml --methods gradcam integrated_gradients
+explainvision layers --config configs/resnet50.yaml   # layers a CAM method can read
 ```
+
+Open the demo page:
+
+```bash
+explainvision app                  # or: streamlit run app/streamlit_app.py
+```
+
+Run an evaluation. The script, not a person editing a file, writes the run directory described in [eval/README.md](eval/README.md).
+
+```bash
+python eval/download_cifar10.py                                     # CIFAR-10 into data/
+python eval/run_explanations.py --config configs/resnet50.yaml --image-dir my_photos/ --num-images 20
+python eval/run_explanations.py --config configs/cifar10_cnn.yaml --checkpoint checkpoints/cifar10_cnn.pt
+python eval/build_failure_manifest.py --checkpoint checkpoints/cifar10_cnn.pt
+```
+
+Development checks: `make check` runs ruff, mypy and the tests that need no downloads; `pytest -m pretrained` also loads the real ImageNet weights.
+
+### The CIFAR-10 model
+
+`configs/cifar10_cnn.yaml` describes the VisionClassify network, but its architecture fields, `source_commit`, `checkpoint` and `checkpoint_sha256` are placeholders marked `PIN BEFORE USE`. Until they match the real weight file, the app shows its checkpoint-missing state and the evaluation refuses to load the model. To pin it, put the `.pt` file under `checkpoints/` (gitignored) and run:
+
+```bash
+python eval/inspect_checkpoint.py checkpoints/cifar10_cnn.pt --config configs/cifar10_cnn.yaml
+```
+
+It prints the tensors in the file, the SHA-256, and where the config and the file disagree.
 
 ## Results
 
