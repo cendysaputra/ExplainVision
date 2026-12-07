@@ -9,3 +9,10 @@ if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 if str(TESTS) not in sys.path:
     sys.path.insert(0, str(TESTS))
+
+import pytest  # noqa: E402
+
+
+@pytest.fixture
+def configs_dir() -> Path:
+    return TESTS.parent / "configs"
