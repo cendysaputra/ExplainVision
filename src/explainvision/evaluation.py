@@ -35,6 +35,7 @@ from explainvision.metrics.concentration import Concentration, concentration
 from explainvision.metrics.deletion import Curve, deletion_curve, fraction_grid, insertion_curve
 from explainvision.metrics.pointing import PointingResult, is_hit, pointing_game
 from explainvision.metrics.randomization import RandomizationResult, randomization_test
+from explainvision.metrics.robustness import SensitivityResult, max_sensitivity
 from explainvision.metrics.runtime import RuntimeResult
 from explainvision.metrics.stats import bootstrap_ci, paired_wins
 from explainvision.models.base import LoadedModel
@@ -87,6 +88,8 @@ class EvaluationResult:
     randomization: dict[str, list[RandomizationResult]]
     runtime: dict[str, RuntimeResult]
     stages: list[str]
+    #: Max-sensitivity per method; empty when ``eval.sensitivity_images`` is 0.
+    sensitivity: dict[str, list[SensitivityResult]] = field(default_factory=dict)
 
 
 def image_curves(
@@ -230,6 +233,8 @@ def run_evaluation(
             except Exception as exc:  # noqa: BLE001 - logged, the method is marked incomplete
                 log.warning("randomization failed for %s on %s: %s", name, item.image_id, exc)
 
+    sensitivity = _sensitivity(loaded, explainers, images, records, cfg, log)
+
     runtime = {
         name: RuntimeResult(
             method=name,
@@ -240,7 +245,50 @@ def run_evaluation(
         )
         for name in explainers
     }
-    return EvaluationResult(records, randomization, runtime, stages)
+    return EvaluationResult(records, randomization, runtime, stages, sensitivity)
+
+
+def _sensitivity(
+    loaded: LoadedModel,
+    explainers: Mapping[str, Explainer],
+    images: Sequence[EvalImage],
+    records: Sequence[ImageRecord],
+    cfg: Config,
+    log: logging.Logger,
+) -> dict[str, list[SensitivityResult]]:
+    """Max-sensitivity on the first ``eval.sensitivity_images`` images, if any."""
+    count = cfg.eval.sensitivity_images
+    if count == 0:
+        return {}
+    results: dict[str, list[SensitivityResult]] = {name: [] for name in explainers}
+    subset = images[:count]
+    log.info(
+        "max-sensitivity: %d image(s), radius %.3g, %d noisy copies",
+        len(subset),
+        cfg.eval.sensitivity_radius,
+        cfg.eval.sensitivity_samples,
+    )
+    for item, record in zip(subset, records, strict=False):
+        batch = loaded.preprocessor(item.image)
+        for name, explainer in explainers.items():
+            if record.methods[name].error:
+                continue
+            try:
+                results[name].append(
+                    max_sensitivity(
+                        loaded.model,
+                        explainer,
+                        batch,
+                        record.predicted,
+                        layer=loaded.config.target_layer,
+                        radius=cfg.eval.sensitivity_radius,
+                        samples=cfg.eval.sensitivity_samples,
+                        seed=cfg.eval.seed,
+                    )
+                )
+            except Exception as exc:  # noqa: BLE001 - logged, the method keeps its other results
+                log.warning("max-sensitivity failed for %s on %s: %s", name, item.image_id, exc)
+    return results
 
 
 def _mean(values: Sequence[float]) -> float | None:
