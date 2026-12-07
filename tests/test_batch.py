@@ -74,3 +74,22 @@ def test_an_outline_changes_the_saved_figures(tmp_path):
     outlined = np.asarray(Image.open(tmp_path / "outlined" / "a.png"))
     assert plain.shape == outlined.shape
     assert not np.array_equal(plain, outlined)
+
+
+def test_the_html_index_shows_each_figure_and_escapes_names(tmp_path):
+    from pathlib import Path
+
+    from explainvision.batch import BatchResult, html_index
+
+    folder = _folder(tmp_path, ["a.png"])
+    explain_folder(tiny_loaded(), folder, tmp_path / "out", cfg=FAST)
+    page = (tmp_path / "out" / "index.html").read_text(encoding="utf-8")
+    assert page.startswith("<!DOCTYPE html>")
+    assert '<img src="a.png"' in page and '<a href="a.json">' in page
+    assert "1 explained, 0 failed" in page
+
+    result = BatchResult(Path("out"), {"<b>.png": "cat & dog"}, {"x.png": "bad <file>"})
+    page = html_index(result)
+    assert "<b>.png" not in page and "&lt;b&gt;.png" in page
+    assert "cat &amp; dog" in page
+    assert "bad &lt;file&gt;" in page and "<h2>Failed</h2>" in page
