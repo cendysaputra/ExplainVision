@@ -65,7 +65,7 @@ def _report_script(app_path, tests_dir):
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     image = Image.fromarray(np.full((24, 24, 3), 128, dtype=np.uint8))
-    cfg = ExplainConfig.from_dict({"methods": ["gradcam", "saliency"]})
+    cfg = ExplainConfig.from_dict({"methods": ["gradcam", "saliency", "eigencam"]})
     report = explain_image(tiny_loaded(), image, cfg=cfg, k=3)
     module.show_report(report, image, "tiny 16px", "turbo", 0.5)
 
@@ -78,9 +78,10 @@ def test_a_report_shows_inputs_bars_and_two_images_per_method():
     assert not at.exception, at.exception
     captions = [c.value for c in at.caption]
     assert any("attributes the input pixels" in c for c in captions)
+    assert any("same for every class" in c for c in captions)
     assert at.subheader[0].value.startswith("Explaining: ")
     markdown = " ".join(m.value for m in at.markdown)
-    assert "Grad-CAM" in markdown and "Saliency" in markdown
+    assert "Grad-CAM" in markdown and "Saliency" in markdown and "Eigen-CAM" in markdown
 
 
 @pytest.mark.pretrained

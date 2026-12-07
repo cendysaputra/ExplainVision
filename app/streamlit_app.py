@@ -27,7 +27,12 @@ from explainvision.app_support import (  # noqa: E402
     needs_checkpoint_file,
 )
 from explainvision.config import ALL_METHODS, CORE_METHODS, load_config  # noqa: E402
-from explainvision.explainers import LABELS, build_explainer, is_optional  # noqa: E402
+from explainvision.explainers import (  # noqa: E402
+    LABELS,
+    build_explainer,
+    is_extra_cam,
+    is_optional,
+)
 from explainvision.models.layers import spatial_layer_names  # noqa: E402
 from explainvision.pipeline import explain_image  # noqa: E402
 from explainvision.utils.image import ImageLoadError, load_image  # noqa: E402
@@ -85,6 +90,8 @@ def _method_rows(report, colormap: str, alpha: float) -> None:
         )
         if explanation.target_layer is None:
             st.caption("This method attributes the input pixels; the target layer does not apply.")
+        if explanation.notes.get("class_specific") is False:
+            st.caption("This map uses no class score, so it is the same for every class.")
     for name, message in report.errors.items():
         st.error(f"{LABELS.get(name, name)} failed: {message}")
 
@@ -130,8 +137,13 @@ def main() -> None:
             default=[m for m in cfg.explain.methods if m in CORE_METHODS] or list(CORE_METHODS),
             format_func=lambda m: LABELS.get(m, m),
         )
+        extra = [m for m in ALL_METHODS if is_extra_cam(m)]
         st.caption(
-            "Off by default and slower: " + ", ".join(LABELS.get(m, m) for m in optional) + "."
+            "Off by default. More CAM variants, as fast as Grad-CAM: "
+            + ", ".join(LABELS.get(m, m) for m in extra)
+            + ". Slower surrogates: "
+            + ", ".join(LABELS.get(m, m) for m in optional)
+            + "."
         )
         layers = _layers(str(config_path), checkpoint)
         default_layer = cfg.model.target_layer
