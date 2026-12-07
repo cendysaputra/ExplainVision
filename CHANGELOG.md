@@ -78,3 +78,6 @@ All notable changes to ExplainVision are listed here. The format follows
 - The page shows each method's notes (grid, baseline, convergence delta and
   the like) under its maps, and a table of how much the methods agree for the
   uploaded image; `explainvision explain` prints the same agreement.
+- `explainvision methods`, which lists every method with its kind, whether it
+  reads a layer and whether a config turns it on, and `explainvision score`,
+  which prints deletion and insertion AUC per method for one image.
