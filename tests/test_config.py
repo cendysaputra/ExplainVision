@@ -133,10 +133,24 @@ def test_eval_folder_needs_a_directory():
 
 @pytest.mark.parametrize(
     "field,value",
-    [("insertion_blur_kernel", 4), ("steps", 0), ("deletion_fill", "black"), ("warmup", -1)],
+    [
+        ("insertion_blur_kernel", 4),
+        ("steps", 0),
+        ("deletion_fill", "black"),
+        ("warmup", -1),
+        ("pointing_tolerance", -2),
+    ],
 )
 def test_eval_rejects_bad_values(field, value):
     from explainvision.config import EvalConfig
 
     with pytest.raises(ConfigError, match=field):
         EvalConfig.from_dict({field: value})
+
+
+def test_eval_regions_are_off_unless_a_file_is_named():
+    from explainvision.config import EvalConfig
+
+    assert EvalConfig.from_dict(None).regions is None
+    cfg = EvalConfig.from_dict({"regions": "data/boxes.json", "pointing_tolerance": 3})
+    assert cfg.regions == "data/boxes.json" and cfg.pointing_tolerance == 3
