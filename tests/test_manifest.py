@@ -77,6 +77,9 @@ def test_manifest_round_trip_and_missing_file(tmp_path):
     assert read_manifest(path) == manifest
     assert read_manifest(tmp_path / "missing.json") is None
     assert default_path("tiny").name == "tiny_failures.json"
+    assert default_path("VisionClassify CIFAR-10 CNN").name == (
+        "visionclassify-cifar-10-cnn_failures.json"
+    )
 
 
 def test_unreadable_manifests_raise(tmp_path):

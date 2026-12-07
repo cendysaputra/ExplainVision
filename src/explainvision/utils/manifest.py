@@ -9,6 +9,7 @@ so membership cannot depend on how a heatmap looks.
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Iterable
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
@@ -54,8 +55,13 @@ class Manifest:
         return data
 
 
+def slug(model_name: str) -> str:
+    """A file-name form of a display name: ``ResNet-50 (ImageNet)`` is ``resnet-50-imagenet``."""
+    return re.sub(r"[^a-z0-9]+", "-", model_name.lower()).strip("-") or "model"
+
+
 def default_path(model_name: str) -> Path:
-    return MANIFEST_DIR / f"{model_name}_failures.json"
+    return MANIFEST_DIR / f"{slug(model_name)}_failures.json"
 
 
 def _predict(loaded: LoadedModel, items: list[EvalImage]) -> list[tuple[int, float]]:
