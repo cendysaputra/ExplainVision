@@ -21,7 +21,12 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: python -m pip install --upgrade pip ruff mypy types-PyYAML numpy
+          cache: pip
+      - run: python -m pip install --upgrade pip
+      # mypy reads the real torch, pytorch-grad-cam and Captum stubs, so the
+      # lint job installs the same CPU runtime as the tests.
+      - run: python -m pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+      - run: python -m pip install -e ".[dev]"
       - run: ruff check src tests eval
       - run: ruff format --check src tests eval
       - run: mypy
