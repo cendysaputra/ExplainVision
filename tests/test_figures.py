@@ -77,3 +77,21 @@ def test_pointing_figure_marks_hits_and_misses(tmp_path):
     titles = [ax.get_title() for ax in fig.axes]
     assert titles == ["Grad-CAM\nhit", "Saliency\nmiss"]
     assert save_figure(fig, tmp_path / "pointing.png").is_file()
+
+
+def test_agreement_figure_draws_both_matrices(tmp_path):
+    from explainvision.figures import agreement_figure
+
+    agreement = {
+        "top_fraction": 0.1,
+        "pairs": [
+            {"methods": ["gradcam", "saliency"], "spearman_mean": 0.3, "top_iou_mean": 0.2},
+            {"methods": ["gradcam", "gradcampp"], "spearman_mean": None, "top_iou_mean": 0.9},
+            {"methods": ["saliency", "gradcampp"], "spearman_mean": -0.1, "top_iou_mean": 0.0},
+        ],
+    }
+    fig = agreement_figure(agreement)
+    assert [ax.get_title() for ax in fig.axes] == ["Spearman", "top 10% IoU"]
+    texts = [t.get_text() for t in fig.axes[0].texts]
+    assert "0.30" in texts and "n/a" in texts
+    assert save_figure(fig, tmp_path / "agreement.png").is_file()
