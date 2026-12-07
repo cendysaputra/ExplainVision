@@ -27,6 +27,7 @@ from explainvision.app_support import (  # noqa: E402
     grid_caption,
     load_model_state,
     needs_checkpoint_file,
+    notes_text,
     report_json,
 )
 from explainvision.config import ALL_METHODS, CORE_METHODS, load_config  # noqa: E402
@@ -95,6 +96,8 @@ def _method_rows(report, colormap: str, alpha: float) -> None:
             st.caption("This method attributes the input pixels; the target layer does not apply.")
         if explanation.notes.get("class_specific") is False:
             st.caption("This map uses no class score, so it is the same for every class.")
+        if explanation.notes:
+            st.caption(notes_text(explanation.notes))
     for name, message in report.errors.items():
         st.error(f"{LABELS.get(name, name)} failed: {message}")
 

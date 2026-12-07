@@ -121,3 +121,11 @@ def test_agreement_rows_cover_each_pair_of_maps_on_the_page():
         "Saliency / LayerCAM",
     ]
     assert all(set(r) == {"methods", "Spearman", "top 10% IoU"} for r in rows)
+
+
+def test_notes_text_is_one_readable_line():
+    from explainvision.app_support import notes_text
+
+    text = notes_text({"grid": [7, 7], "convergence_delta": 0.000915210, "class_specific": False})
+    assert text == "grid: 7x7 · convergence delta: 0.000915 · class specific: False"
+    assert notes_text({}) == ""

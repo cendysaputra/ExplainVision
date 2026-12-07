@@ -172,3 +172,17 @@ def agreement_rows(report: ImageReport, fraction: float = 0.1) -> list[dict[str,
             }
         )
     return rows
+
+
+def notes_text(notes: dict[str, object]) -> str:
+    """A method's notes as one readable line, such as ``baseline: zeros · steps: 50``."""
+    parts = []
+    for key, value in notes.items():
+        if isinstance(value, float):
+            shown = f"{value:.3g}"
+        elif isinstance(value, (list, tuple)):
+            shown = "x".join(str(v) for v in value)
+        else:
+            shown = str(value)
+        parts.append(f"{key.replace('_', ' ')}: {shown}")
+    return " · ".join(parts)
