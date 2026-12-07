@@ -1,4 +1,7 @@
-"""Grad-CAM, Grad-CAM++ and Score-CAM through pytorch-grad-cam (jacobgil).
+"""Class activation maps through pytorch-grad-cam (jacobgil).
+
+The core three are Grad-CAM, Grad-CAM++ and Score-CAM. XGrad-CAM, HiResCAM,
+LayerCAM and Eigen-CAM are extra variants, off unless a config lists them.
 
 The library computes the maps. This module adds three things the plan asks
 for: the target layer is checked for a spatial grid first, the class score
@@ -13,7 +16,13 @@ from unittest import mock
 
 import numpy as np
 import torch
-from pytorch_grad_cam import GradCAM, GradCAMPlusPlus, ScoreCAM
+from pytorch_grad_cam import (
+    GradCAM,
+    GradCAMPlusPlus,
+    HiResCAM,
+    ScoreCAM,
+    XGradCAM,
+)
 from pytorch_grad_cam import score_cam as _score_cam_module
 from pytorch_grad_cam.base_cam import BaseCAM
 from pytorch_grad_cam.utils.model_targets import ClassifierOutputTarget
@@ -115,3 +124,21 @@ class ScoreCAMExplainer(CAMExplainer):
         notes["batch_size"] = self.batch_size
         notes["mask"] = "upsampled activation map, min-max normalized, times the input"
         return raw, notes
+
+
+class XGradCAMExplainer(CAMExplainer):
+    """XGrad-CAM (Fu et al., 2020): gradients weighted by the normalized activations."""
+
+    name = "xgradcam"
+    cam_class = XGradCAM
+
+
+class HiResCAMExplainer(CAMExplainer):
+    """HiResCAM (Draelos and Carin, 2020): element-wise gradient times activation.
+
+    Unlike Grad-CAM it does not average the gradient over the grid first, so a
+    location only lights up where the class score actually depends on it.
+    """
+
+    name = "hirescam"
+    cam_class = HiResCAM
