@@ -1,4 +1,4 @@
-.PHONY: install dev lint format typecheck test app check
+.PHONY: install dev lint format typecheck test app check data eval manifest
 
 install:
 	python -m pip install -r requirements.txt
@@ -25,3 +25,14 @@ app:
 	streamlit run app/streamlit_app.py
 
 check: lint typecheck test
+
+CONFIG ?= configs/resnet50.yaml
+
+data:
+	python eval/download_cifar10.py
+
+eval:
+	python eval/run_explanations.py --config $(CONFIG)
+
+manifest:
+	python eval/build_failure_manifest.py
