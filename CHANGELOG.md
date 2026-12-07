@@ -104,6 +104,12 @@ All notable changes to ExplainVision are listed here. The format follows
 - `--outline FRACTION` on `explain`, `batch` and `classes`, and a matching
   checkbox on the Streamlit page, draw a white edge around the top share of
   each map's pixels. The edge marks where the map is highest, not the object.
+- Classes by name: `--class tabby` on `explain` and `score`, a name box on the
+  Streamlit page, and `explainvision labels [text]` to list or search a model's
+  classes without loading its weights. A name must match one label exactly;
+  a partial match is refused with the close candidates.
+- `explainvision batch` also writes `index.html`, one page with every figure,
+  its top class and the images that failed.
 
 ### Changed
 
