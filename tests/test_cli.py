@@ -275,3 +275,23 @@ def test_outline_refuses_a_share_outside_zero_to_one(tmp_path, value, capsys):
     with pytest.raises(SystemExit):
         main(["explain", str(tmp_path / "x.png"), "--outline", value])
     assert "at most 1" in capsys.readouterr().err
+
+
+def test_explain_takes_a_class_by_name_and_refuses_a_partial_one(tmp_path, configs_dir, capsys):
+    base = [
+        "explain",
+        str(_image(tmp_path)),
+        "--config",
+        str(configs_dir / "cifar10_cnn.yaml"),
+        "--checkpoint",
+        str(_checkpoint(tmp_path, configs_dir)),
+        "--methods",
+        "saliency",
+        "--out",
+        str(tmp_path / "cmp.png"),
+    ]
+    assert main([*base, "--class", "Cat"]) == 0
+    assert "explaining class 3 (cat)" in capsys.readouterr().out
+    assert main([*base, "--class", "auto"]) == 2
+    err = capsys.readouterr().err
+    assert "close: 1 'automobile'" in err
