@@ -7,7 +7,12 @@
 
 from __future__ import annotations
 
-from explainvision.config import ALL_METHODS, OPTIONAL_METHODS, ExplainConfig
+from explainvision.config import (
+    ALL_METHODS,
+    EXTRA_CAM_METHODS,
+    OPTIONAL_METHODS,
+    ExplainConfig,
+)
 from explainvision.explainers.base import KINDS, Explainer, Explanation
 
 __all__ = [
@@ -29,6 +34,18 @@ LABELS = {
     "lime": "LIME",
     "gradient_shap": "GradientSHAP",
     "kernel_shap": "KernelSHAP",
+    "xgradcam": "XGrad-CAM",
+    "hirescam": "HiResCAM",
+    "layercam": "LayerCAM",
+    "eigencam": "Eigen-CAM",
+}
+
+
+_EXTRA_CAMS = {
+    "xgradcam": "XGradCAMExplainer",
+    "hirescam": "HiResCAMExplainer",
+    "layercam": "LayerCAMExplainer",
+    "eigencam": "EigenCAMExplainer",
 }
 
 
@@ -49,6 +66,10 @@ def build_explainer(name: str, cfg: ExplainConfig | None = None) -> Explainer:
         from explainvision.explainers.cam import ScoreCAMExplainer
 
         return ScoreCAMExplainer(batch_size=cfg.scorecam_batch_size)
+    if name in _EXTRA_CAMS:
+        from explainvision.explainers import cam
+
+        return getattr(cam, _EXTRA_CAMS[name])()
     if name == "integrated_gradients":
         from explainvision.explainers.attribution import IntegratedGradientsExplainer
 
@@ -76,4 +97,10 @@ def build_explainers(cfg: ExplainConfig) -> dict[str, Explainer]:
 
 
 def is_optional(name: str) -> bool:
+    """Slow methods (LIME and the SHAP variants) that a page should not run by default."""
     return name in OPTIONAL_METHODS
+
+
+def is_extra_cam(name: str) -> bool:
+    """CAM variants beyond the core three: fast, but off by default."""
+    return name in EXTRA_CAM_METHODS

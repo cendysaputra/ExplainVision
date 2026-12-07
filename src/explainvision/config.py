@@ -22,9 +22,11 @@ MODEL_FAMILIES = ("torchvision", "cifar10_cnn")
 
 #: The core methods, on by default.
 CORE_METHODS = ("gradcam", "gradcampp", "scorecam", "integrated_gradients", "saliency")
+#: More class activation maps from pytorch-grad-cam, as fast as Grad-CAM, off by default.
+EXTRA_CAM_METHODS = ("xgradcam", "hirescam", "layercam", "eigencam")
 #: Slower methods that stay off unless a config turns them on.
 OPTIONAL_METHODS = ("lime", "gradient_shap", "kernel_shap")
-ALL_METHODS = CORE_METHODS + OPTIONAL_METHODS
+ALL_METHODS = CORE_METHODS + EXTRA_CAM_METHODS + OPTIONAL_METHODS
 IG_BASELINES = ("zeros", "blur")
 IMAGE_SOURCES = ("cifar10_test", "folder")
 

@@ -45,3 +45,21 @@ All notable changes to ExplainVision are listed here. The format follows
   grid beside the overlays; a gallery tab bound to the manifest; a footer with
   checkpoint, config, preprocessing, layer and git revision; and a
   checkpoint-missing state that shows no class bars.
+- `explainvision app`, which starts the Streamlit page from the installed
+  package.
+- `eval/summarize_run.py`, which turns a reportable `metrics.json` into the
+  README results table and refuses a run that is not reportable unless
+  `--draft` is given.
+- `--device cpu|cuda|mps|auto` on `explainvision explain` and
+  `eval/run_explanations.py`; the device is recorded in `metrics.json`, and a
+  device that is not available stops the run instead of falling back.
+- XGrad-CAM, HiResCAM, LayerCAM and Eigen-CAM as extra CAM methods a config
+  can list. Eigen-CAM uses no class score, so the page says its map is the
+  same for every class.
+- `docs/methods.md`, one section per method: what it reads, what it costs and
+  where it misleads.
+- `--json` and `--save-maps` on `explainvision explain`: a JSON summary of
+  the predictions and each method, and every heatmap and raw map as `.npy`.
+- `explainvision batch`, which explains every image in a folder into one
+  figure and one JSON summary each, plus an `index.json` that also lists the
+  images that failed.

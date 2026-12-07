@@ -1,6 +1,8 @@
 """Command-line entry point: ``explainvision`` or ``python -m explainvision``.
 
 explainvision explain photo.jpg --config configs/resnet50.yaml --out cmp.png
+explainvision explain photo.jpg --json summary.json --save-maps maps/
+explainvision batch my_photos/ --config configs/resnet50.yaml --out-dir explanations/
 explainvision layers --config configs/resnet50.yaml
 explainvision check
 explainvision app
@@ -9,6 +11,7 @@ explainvision app
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 from collections.abc import Sequence
 from dataclasses import replace
@@ -37,6 +40,23 @@ def build_parser() -> argparse.ArgumentParser:
     explain.add_argument("--checkpoint", type=Path, help="weight file for the CIFAR-10 CNN")
     explain.add_argument("--out", type=Path, default=Path("explanation.png"))
     explain.add_argument(
+        "--device", default="cpu", choices=DEVICE_CHOICES, help="where the model runs"
+    )
+    explain.add_argument("--json", type=Path, help="also write a JSON summary to this file")
+    explain.add_argument(
+        "--save-maps", type=Path, help="also write each map as .npy files in this directory"
+    )
+
+    batch = sub.add_parser("batch", help="explain every image in a folder")
+    batch.add_argument("image_dir", type=Path, help="a folder of PNG, JPEG or WEBP files")
+    batch.add_argument("--config", type=Path, default=Path("configs/resnet50.yaml"))
+    batch.add_argument("--methods", nargs="+", choices=ALL_METHODS, help="override the config")
+    batch.add_argument("--layer", help="target layer for the CAM methods")
+    batch.add_argument("--k", type=int, default=5, help="how many top classes to list")
+    batch.add_argument("--limit", type=int, help="only the first N files by name")
+    batch.add_argument("--checkpoint", type=Path, help="weight file for the CIFAR-10 CNN")
+    batch.add_argument("--out-dir", type=Path, default=Path("explanations"))
+    batch.add_argument(
         "--device", default="cpu", choices=DEVICE_CHOICES, help="where the model runs"
     )
 
@@ -84,7 +104,7 @@ def _cmd_app(args: argparse.Namespace) -> int:
 def _cmd_explain(args: argparse.Namespace) -> int:
     from explainvision.figures import comparison_figure, save_figure
     from explainvision.models import load_model
-    from explainvision.pipeline import explain_image
+    from explainvision.pipeline import explain_image, save_maps
     from explainvision.utils.image import load_image
 
     cfg = load_config(args.config)
@@ -114,7 +134,53 @@ def _cmd_explain(args: argparse.Namespace) -> int:
         print(f"  {name:22s} failed: {message}", file=sys.stderr)
     fig = comparison_figure(report, alpha=explain_cfg.alpha, colormap=explain_cfg.colormap)
     print(f"saved {save_figure(fig, args.out)}")
+    if args.json:
+        summary = {
+            "image": str(args.image),
+            "model": cfg.model.name,
+            "checkpoint": loaded.checkpoint_id,
+            "device": str(loaded.device),
+            **report.to_dict(),
+        }
+        args.json.parent.mkdir(parents=True, exist_ok=True)
+        args.json.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
+        print(f"saved {args.json}")
+    if args.save_maps:
+        written = save_maps(report, args.save_maps)
+        print(f"saved {len(written)} map files in {args.save_maps}")
     return 1 if report.errors and not report.explanations else 0
+
+
+def _cmd_batch(args: argparse.Namespace) -> int:
+    from explainvision.batch import explain_folder
+    from explainvision.datasets import DatasetMissingError
+    from explainvision.models import load_model
+    from explainvision.utils.device import resolve_device
+
+    cfg = load_config(args.config)
+    explain_cfg = cfg.explain
+    if args.methods:
+        explain_cfg = replace(explain_cfg, methods=tuple(args.methods))
+    loaded = load_model(cfg.model, checkpoint=args.checkpoint).to(resolve_device(args.device))
+    try:
+        result = explain_folder(
+            loaded,
+            args.image_dir,
+            args.out_dir,
+            cfg=explain_cfg,
+            k=args.k,
+            limit=args.limit,
+            layer=args.layer,
+        )
+    except DatasetMissingError as exc:
+        print(f"explainvision: {exc}", file=sys.stderr)
+        return 2
+    for name, label in result.explained.items():
+        print(f"  {name:30s} {label}")
+    for name, message in result.failed.items():
+        print(f"  {name:30s} failed: {message}", file=sys.stderr)
+    print(f"explained {len(result.explained)} images into {result.out_dir}")
+    return 1 if result.failed and not result.explained else 0
 
 
 def _cmd_layers(args: argparse.Namespace) -> int:
@@ -147,6 +213,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         if args.command == "explain":
             return _cmd_explain(args)
+        if args.command == "batch":
+            return _cmd_batch(args)
         if args.command == "layers":
             return _cmd_layers(args)
         if args.command == "check":

@@ -45,7 +45,7 @@ Blue boxes are the classification path. Tan boxes are the explanation path. The 
 7. **Heatmap.** One single-channel map, upsampled to the image.
 8. **Overlay on image.** The heatmap drawn on the original image, next to the other methods.
 
-Feature maps, gradients, the target layer, class activation maps, and the comparison between methods are written out in [PLAN.md](PLAN.md#background).
+Feature maps, gradients, the target layer, class activation maps, and the comparison between methods are written out in [PLAN.md](PLAN.md#background). What each method reads, what it costs and where it misleads is in [docs/methods.md](docs/methods.md).
 
 ## Features
 
@@ -54,6 +54,7 @@ Feature maps, gradients, the target layer, class activation maps, and the compar
 - Show the raw map at its native grid beside the upsampled overlay, so a 7x7 Grad-CAM does not pass for a segmentation.
 - Build heatmaps with Grad-CAM, Grad-CAM++, Score-CAM, Integrated Gradients, and saliency maps.
 - Turn on LIME, KernelSHAP or GradientSHAP over a fixed grid of regions when the slower surrogates are wanted.
+- Add XGrad-CAM, HiResCAM, LayerCAM or the class-agnostic Eigen-CAM to a config when you want more of the CAM family beside the core five.
 - Overlay each heatmap on the image and compare the methods side by side.
 - Switch model: the VisionClassify CIFAR-10 CNN, or an ImageNet-pretrained torchvision model (ResNet-50 and EfficientNet to start).
 - Choose the class to explain: the top prediction, another class in the top-k, or the true label when the image comes from a labeled set.
@@ -80,7 +81,7 @@ No accuracy is listed above. A figure for any of these checkpoints will be quote
 | --- | --- |
 | Language | Python 3.10+ |
 | Models | [PyTorch](https://pytorch.org/), [torchvision](https://pytorch.org/vision/) |
-| Class activation maps | [pytorch-grad-cam](https://github.com/jacobgil/pytorch-grad-cam) (jacobgil): Grad-CAM, Grad-CAM++, Score-CAM |
+| Class activation maps | [pytorch-grad-cam](https://github.com/jacobgil/pytorch-grad-cam) (jacobgil): Grad-CAM, Grad-CAM++, Score-CAM, and optionally XGrad-CAM, HiResCAM, LayerCAM, Eigen-CAM |
 | Input attributions | [Captum](https://captum.ai/): Integrated Gradients, saliency, and SHAP variants |
 | Image handling | [OpenCV](https://opencv.org/) |
 | Figures | [matplotlib](https://matplotlib.org/) |
@@ -97,7 +98,8 @@ ExplainVision/
 ├── CHANGELOG.md
 ├── docs/
 │   ├── pipeline.svg              # static pipeline figure
-│   └── pipeline.png
+│   ├── pipeline.png
+│   └── methods.md                # one section per explanation method
 ├── configs/                      # resnet50.yaml, efficientnet.yaml, cifar10_cnn.yaml
 ├── data/                         # CIFAR-10 and local images (gitignored)
 ├── checkpoints/                  # local weight files (gitignored)
@@ -108,7 +110,8 @@ ExplainVision/
 │   ├── utils/                    # images, preprocessing, overlays, manifests, environment
 │   ├── pipeline.py               # explain_image: the one path the CLI, app and eval share
 │   ├── evaluation.py, runner.py  # the evaluation run behind eval/run_explanations.py
-│   └── cli.py                    # explainvision explain | layers | check | app
+│   ├── batch.py                  # explain every image in a folder
+│   └── cli.py                    # explainvision explain | batch | layers | check | app
 ├── eval/                         # scripts that write logs, metrics JSON and manifests
 │   ├── runs/                     # one directory per run worth keeping
 │   └── manifests/                # failure-gallery manifests
@@ -137,6 +140,8 @@ Explain one image from the command line. The first run downloads the torchvision
 ```bash
 explainvision explain photo.jpg --config configs/resnet50.yaml --out explanation.png
 explainvision explain photo.jpg --config configs/efficientnet.yaml --methods gradcam integrated_gradients
+explainvision explain photo.jpg --json summary.json --save-maps maps/   # top-k and timings as JSON, maps as .npy
+explainvision batch my_photos/ --config configs/resnet50.yaml --out-dir explanations/   # a figure and JSON per image
 explainvision layers --config configs/resnet50.yaml   # layers a CAM method can read
 ```
 

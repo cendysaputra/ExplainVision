@@ -8,7 +8,9 @@ input image -> preprocess -> CNN -> top-k; target layer -> method -> heatmap
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
+from pathlib import Path
+from typing import Any
 
 import numpy as np
 import torch
@@ -34,6 +36,58 @@ class ImageReport:
     explanations: dict[str, Explanation] = field(default_factory=dict)
     #: Methods that raised, with the message, so one failure does not hide the rest.
     errors: dict[str, str] = field(default_factory=dict)
+
+    def to_dict(self) -> dict[str, Any]:
+        """A JSON-ready summary: predictions, the explained class and each method.
+
+        The maps themselves are left out; :func:`save_maps` writes them.
+        """
+        return {
+            "class_index": self.class_index,
+            "class_label": self.class_label,
+            "layer": self.layer,
+            "predictions": [asdict(p) for p in self.predictions],
+            "methods": {
+                name: {
+                    "kind": e.kind,
+                    "grid": list(e.grid),
+                    "target_layer": e.target_layer,
+                    "seconds": round(e.seconds, 4),
+                    "notes": {k: _plain(v) for k, v in e.notes.items()},
+                }
+                for name, e in self.explanations.items()
+            },
+            "errors": dict(self.errors),
+        }
+
+
+def save_maps(report: ImageReport, directory: Path) -> list[Path]:
+    """Write each method's heatmap and raw map as ``.npy`` files in ``directory``.
+
+    ``<method>_heatmap.npy`` is the model-input-sized map in ``[0, 1]``;
+    ``<method>_raw.npy`` is the map at its native grid, before upsampling.
+    """
+    directory.mkdir(parents=True, exist_ok=True)
+    written: list[Path] = []
+    for name, explanation in report.explanations.items():
+        for suffix, values in (("heatmap", explanation.heatmap), ("raw", explanation.raw)):
+            path = directory / f"{name}_{suffix}.npy"
+            np.save(path, np.asarray(values))
+            written.append(path)
+    return written
+
+
+def _plain(value: Any) -> Any:
+    """Numpy scalars and arrays as plain Python values, anything else as text."""
+    if isinstance(value, np.generic):
+        return value.item()
+    if isinstance(value, np.ndarray):
+        return value.tolist()
+    if isinstance(value, (str, int, float, bool)) or value is None:
+        return value
+    if isinstance(value, (list, tuple)):
+        return [_plain(v) for v in value]
+    return str(value)
 
 
 def explain_image(
