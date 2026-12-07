@@ -67,7 +67,7 @@ Feature maps, gradients, the target layer, class activation maps, and the compar
 | torchvision ResNet-50 | A residual network with ImageNet weights, for higher-resolution photos. | [ImageNet](https://www.image-net.org) (Russakovsky et al., 2015) |
 | torchvision EfficientNet | A second pretrained architecture, so a heatmap is not an artifact of one backbone. | [ImageNet](https://www.image-net.org) |
 
-The CIFAR-10 model is the CNN from VisionClassify, pinned by the commit and the weight file that define it. A later checkpoint in that repository, if it is a different architecture, is a different system and is not loaded in its place. ImageNet weights come from torchvision's published checkpoints. This repository does not redistribute CIFAR-10, ImageNet, or those weight files. Download scripts will place datasets in `data/`, which will be gitignored.
+The CIFAR-10 model is the CNN from VisionClassify, pinned by the commit and the weight file that define it. A later checkpoint in that repository, if it is a different architecture, is a different system and is not loaded in its place. ImageNet weights come from torchvision's published checkpoints. This repository does not redistribute CIFAR-10, ImageNet, or those weight files. `eval/download_cifar10.py` places CIFAR-10 in `data/`, which is gitignored.
 
 No accuracy is listed above. A figure for any of these checkpoints will be quoted in this file only after a script in `eval/` measures the checkpoint this repository actually loads, and writes a metrics file. How that rule works, including the external accuracy reported for the VisionClassify CNN, is in [PLAN.md](PLAN.md#models-and-datasets).
 
@@ -83,29 +83,34 @@ No accuracy is listed above. A figure for any of these checkpoints will be quote
 | Figures | [matplotlib](https://matplotlib.org/) |
 | Demo | [Streamlit](https://streamlit.io/) |
 
-Versions will be pinned when the package skeleton is added. Every evaluation run will record the versions it actually imported.
+Supported version ranges are in `pyproject.toml`. Every evaluation run records the versions it actually imported in `environment.txt`.
 
 ## Project structure
-
-This is the layout the code will follow. Aside from `docs/`, these directories are not in the repository yet.
 
 ```text
 ExplainVision/
 ├── README.md
-├── PLAN.md
+├── PLAN.md                       # design, evaluation rules, milestones
+├── CHANGELOG.md
 ├── docs/
 │   ├── pipeline.svg              # static pipeline figure
 │   └── pipeline.png
+├── configs/                      # resnet50.yaml, efficientnet.yaml, cifar10_cnn.yaml
 ├── data/                         # CIFAR-10 and local images (gitignored)
-├── notebooks/                    # exploration; not a source of README numbers
+├── checkpoints/                  # local weight files (gitignored)
 ├── src/explainvision/
-│   ├── models/                   # VisionClassify CNN and torchvision wrappers
+│   ├── models/                   # torchvision wrappers, the CIFAR-10 CNN loader, layers
 │   ├── explainers/               # Grad-CAM family, Captum, optional LIME/SHAP
-│   ├── metrics/                  # deletion, insertion, sanity check, pointing game
-│   └── utils/                    # preprocessing, overlays, I/O
-├── eval/                         # scripts that write logs and metrics JSON
-├── app/                          # Streamlit demo
-├── configs/                      # model, layer, and method settings
+│   ├── metrics/                  # deletion, insertion, randomization, pointing game, runtime
+│   ├── utils/                    # images, preprocessing, overlays, manifests, environment
+│   ├── pipeline.py               # explain_image: the one path the CLI, app and eval share
+│   ├── evaluation.py, runner.py  # the evaluation run behind eval/run_explanations.py
+│   └── cli.py                    # explainvision explain | layers | check | app
+├── eval/                         # scripts that write logs, metrics JSON and manifests
+│   ├── runs/                     # one directory per run worth keeping
+│   └── manifests/                # failure-gallery manifests
+├── app/
+│   └── streamlit_app.py          # the demo page
 └── tests/
 ```
 
