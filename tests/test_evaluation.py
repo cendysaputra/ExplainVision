@@ -122,3 +122,15 @@ def test_summary_describes_how_much_the_methods_agree():
     for row in agreement["pairs"]:
         assert row["images"] == 3
         assert 0.0 <= row["top_iou_mean"] <= 1.0
+
+
+def test_paired_comparison_counts_wins_on_shared_images():
+    loaded = tiny_loaded()
+    cfg = _config(loaded)
+    result = run_evaluation(loaded, build_explainers(cfg.explain), _images(), cfg)
+    rows = summarize(result, cfg)["paired_comparison"]
+    assert [row["methods"] for row in rows] == [["saliency", "gradcam"]]
+    for key in ("deletion", "insertion"):
+        counts = rows[0][key]
+        assert counts["images"] == 3
+        assert counts["first_better"] + counts["second_better"] + counts["ties"] == 3

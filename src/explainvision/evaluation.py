@@ -17,6 +17,7 @@ what this module returns and the state of the git tree.
 
 from __future__ import annotations
 
+import itertools
 import logging
 import math
 from collections.abc import Mapping, Sequence
@@ -34,7 +35,7 @@ from explainvision.metrics.deletion import Curve, deletion_curve, fraction_grid,
 from explainvision.metrics.pointing import PointingResult, is_hit, pointing_game
 from explainvision.metrics.randomization import RandomizationResult, randomization_test
 from explainvision.metrics.runtime import RuntimeResult
-from explainvision.metrics.stats import bootstrap_ci
+from explainvision.metrics.stats import bootstrap_ci, paired_wins
 from explainvision.models.base import LoadedModel
 from explainvision.pipeline import explain_image
 from explainvision.regions import Box, model_region
@@ -328,6 +329,29 @@ def _agreement_summary(records: Sequence[ImageRecord]) -> dict[str, Any]:
     }
 
 
+def _paired_summary(records: Sequence[ImageRecord], names: Sequence[str]) -> list[dict[str, Any]]:
+    """For each pair of methods, on the images both scored, which one did better."""
+    rows = []
+    for first, second in itertools.combinations(names, 2):
+        both = [
+            (r.methods[first], r.methods[second])
+            for r in records
+            if r.methods[first].deletion is not None and r.methods[second].deletion is not None
+        ]
+        deletion_a = [a.deletion.auc for a, _ in both if a.deletion]
+        deletion_b = [b.deletion.auc for _, b in both if b.deletion]
+        insertion_a = [a.insertion.auc for a, _ in both if a.insertion]
+        insertion_b = [b.insertion.auc for _, b in both if b.insertion]
+        rows.append(
+            {
+                "methods": [first, second],
+                "deletion": paired_wins(deletion_a, deletion_b, lower_is_better=True),
+                "insertion": paired_wins(insertion_a, insertion_b, lower_is_better=False),
+            }
+        )
+    return rows
+
+
 def _pointing(records: Sequence[ImageRecord], name: str, cfg: Config) -> PointingResult:
     hits = sum(1 for r in records if r.methods[name].pointing_hit is True)
     misses = sum(1 for r in records if r.methods[name].pointing_hit is False)
@@ -409,6 +433,7 @@ def summarize(result: EvaluationResult, cfg: Config) -> dict[str, Any]:
         "methods": methods,
         "incomplete_methods": incomplete,
         "method_agreement": _agreement_summary(records),
+        "paired_comparison": _paired_summary(records, list(result.runtime)),
         "pointing_game": _pointing_header(records, cfg),
         "agreement_on_image_list": {
             "labeled_images": len(labeled),
