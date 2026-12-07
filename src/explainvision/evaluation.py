@@ -31,6 +31,7 @@ from explainvision.config import Config
 from explainvision.datasets import EvalImage
 from explainvision.explainers import Explainer
 from explainvision.metrics.agreement import PairAgreement, pairwise_agreement
+from explainvision.metrics.concentration import Concentration, concentration
 from explainvision.metrics.deletion import Curve, deletion_curve, fraction_grid, insertion_curve
 from explainvision.metrics.pointing import PointingResult, is_hit, pointing_game
 from explainvision.metrics.randomization import RandomizationResult, randomization_test
@@ -60,6 +61,8 @@ class MethodRecord:
     true_insertion: Curve | None = None
     #: Whether the map's peak fell in the image's region; ``None`` without a region.
     pointing_hit: bool | None = None
+    #: How concentrated the predicted-class map is (descriptive only).
+    concentration: Concentration | None = None
 
 
 @dataclass
@@ -127,6 +130,7 @@ def score_image(
         else:
             explanation = report.explanations[name]
             method.seconds = explanation.seconds
+            method.concentration = concentration(explanation.heatmap)
             method.deletion, method.insertion = image_curves(
                 loaded, report.batch, explanation.heatmap, report.class_index, cfg
             )
@@ -329,6 +333,16 @@ def _agreement_summary(records: Sequence[ImageRecord]) -> dict[str, Any]:
     }
 
 
+def _concentration_summary(records: Sequence[ImageRecord], name: str) -> dict[str, Any]:
+    values = [c for r in records if (c := r.methods[name].concentration) is not None]
+    return {
+        "images": len(values),
+        "gini_mean": _mean([c.gini for c in values]),
+        "entropy_mean": _mean([c.entropy for c in values]),
+        "top10_mass_mean": _mean([c.top_mass for c in values]),
+    }
+
+
 def _paired_summary(records: Sequence[ImageRecord], names: Sequence[str]) -> list[dict[str, Any]]:
     """For each pair of methods, on the images both scored, which one did better."""
     rows = []
@@ -400,6 +414,7 @@ def summarize(result: EvaluationResult, cfg: Config) -> dict[str, Any]:
             ),
             "runtime": result.runtime[name].to_dict(),
             "pointing_game": _pointing(records, name, cfg).to_dict(),
+            "concentration": _concentration_summary(records, name),
         }
 
     labeled = [r for r in records if r.label is not None]

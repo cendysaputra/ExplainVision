@@ -56,6 +56,9 @@ def test_summary_keeps_true_class_curves_apart():
     low, high = saliency["predicted_class"]["deletion_auc_ci95"]
     assert low <= saliency["predicted_class"]["deletion_auc_mean"] <= high
     assert "bootstrap" in summary["intervals"]
+    spread = saliency["concentration"]
+    assert spread["images"] == 3
+    assert 0.0 <= spread["gini_mean"] <= 1.0 and 0.0 <= spread["entropy_mean"] <= 1.0
     assert saliency["true_class_on_misclassified"]["images"] == misclassified
     assert len(saliency["randomization"]["per_stage"]) == 3
     assert summary["pointing_game"]["status"] == "not_run"
