@@ -97,6 +97,10 @@ All notable changes to ExplainVision are listed here. The format follows
   and `docs/app.md`, which walks through the Streamlit page. Tests keep both
   in step with the code.
 - Python 3.13 in the CI test matrix on Linux.
+- Max-sensitivity (Yeh et al., 2019), off by default: `eval.sensitivity_images`
+  or `--sensitivity-images` scores how far each map moves under small input
+  noise, `eval/summarize_run.py` prints it as its own table, and
+  `explainvision score --noise N` reports it for one image.
 
 ### Changed
 
