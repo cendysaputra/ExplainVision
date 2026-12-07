@@ -20,6 +20,7 @@ from explainvision.evaluation import run_evaluation, summarize
 from explainvision.explainers import build_explainers
 from explainvision.figures import curves_figure, randomization_figure, save_figure
 from explainvision.models.base import LoadedModel
+from explainvision.regions import load_regions
 from explainvision.rundir import (
     RUNS_DIR,
     attach_log,
@@ -44,6 +45,8 @@ class Overrides:
     checkpoint: str | None = None
     #: Evaluate the images in this folder instead of the configured source.
     image_dir: str | None = None
+    #: A regions file for the pointing game, instead of ``eval.regions``.
+    regions: str | None = None
 
 
 def resolve_config(cfg: Config, overrides: Overrides) -> Config:
@@ -56,6 +59,8 @@ def resolve_config(cfg: Config, overrides: Overrides) -> Config:
         evaluation = replace(evaluation, num_images=overrides.num_images)
     if overrides.image_dir:
         evaluation = replace(evaluation, images="folder", image_dir=overrides.image_dir)
+    if overrides.regions:
+        evaluation = replace(evaluation, regions=overrides.regions)
     if overrides.checkpoint:
         model = replace(model, checkpoint=overrides.checkpoint)
     return replace(cfg, model=model, explain=explain, eval=evaluation)
@@ -118,6 +123,10 @@ def execute(
             images = eval_images(cfg.eval, data_root)
         images = images[: cfg.eval.num_images]
         log.info("%d image(s) from %s", len(images), cfg.eval.images)
+        regions = load_regions(cfg.eval.regions) if cfg.eval.regions else None
+        if regions is not None:
+            covered = sum(1 for item in images if regions.get(item.image_id))
+            log.info("regions from %s cover %d of the images", cfg.eval.regions, covered)
         if loaded is None:
             from explainvision.models import load_model
 
@@ -127,7 +136,9 @@ def execute(
         log.info("model %s [%s] on %s", cfg.model.name, loaded.checkpoint_id, device_name)
         explainers = build_explainers(cfg.explain)
         start = time.perf_counter()
-        result = run_evaluation(loaded, explainers, images, cfg, device=device_name, log=log)
+        result = run_evaluation(
+            loaded, explainers, images, cfg, device=device_name, log=log, regions=regions
+        )
         metrics = summarize(result, cfg)
         metrics["figures"] = _save_figures(run_dir, result, loaded, images, cfg)
         metrics["wall_seconds"] = time.perf_counter() - start

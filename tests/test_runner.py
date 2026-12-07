@@ -132,3 +132,24 @@ def test_image_dir_override_switches_the_source_to_a_folder(config_file, tmp_pat
     assert cfg.eval.image_dir == "photos"
     with pytest.raises(ValueError):
         resolve_config(load_config(config_file), Overrides(num_images=0))
+
+
+def test_a_regions_file_scores_the_pointing_game(config_file, tmp_path):
+    regions = tmp_path / "boxes.json"
+    regions.write_text(json.dumps({"img0.png": [[0, 0, 20, 20]], "img1.png": [[0, 0, 20, 20]]}))
+    run_dir = _run(config_file, tmp_path, tmp_path, overrides=Overrides(regions=str(regions)))
+    resolved = yaml.safe_load((run_dir / "config.yaml").read_text())
+    assert resolved["eval"]["regions"] == str(regions)
+    metrics = json.loads((run_dir / "metrics.json").read_text())
+    assert metrics["pointing_game"]["status"] == "ran"
+    assert metrics["pointing_game"]["images_with_region"] == 2
+    assert metrics["methods"]["saliency"]["pointing_game"]["hits"] == 2
+    log = (run_dir / "eval.log").read_text()
+    assert "cover 2 of the images" in log
+
+
+def test_a_bad_regions_file_stops_the_run(config_file, tmp_path):
+    from explainvision.regions import RegionsError
+
+    with pytest.raises(RegionsError, match="does not exist"):
+        _run(config_file, tmp_path, tmp_path, overrides=Overrides(regions="missing.json"))
