@@ -34,6 +34,7 @@ from explainvision.metrics.deletion import Curve, deletion_curve, fraction_grid,
 from explainvision.metrics.pointing import PointingResult, is_hit, pointing_game
 from explainvision.metrics.randomization import RandomizationResult, randomization_test
 from explainvision.metrics.runtime import RuntimeResult
+from explainvision.metrics.stats import bootstrap_ci
 from explainvision.models.base import LoadedModel
 from explainvision.pipeline import explain_image
 from explainvision.regions import Box, model_region
@@ -242,7 +243,11 @@ def _mean(values: Sequence[float]) -> float | None:
 
 
 def _curve_summary(
-    records: Sequence[ImageRecord], name: str, deletion_attr: str, insertion_attr: str
+    records: Sequence[ImageRecord],
+    name: str,
+    deletion_attr: str,
+    insertion_attr: str,
+    seed: int = 0,
 ) -> dict[str, Any]:
     rows = []
     for record in records:
@@ -260,12 +265,21 @@ def _curve_summary(
                 "insertion_curve": insertion.probabilities,
             }
         )
+    deletion = [r["deletion_auc"] for r in rows]
+    insertion = [r["insertion_auc"] for r in rows]
     return {
         "images": len(rows),
-        "deletion_auc_mean": _mean([r["deletion_auc"] for r in rows]),
-        "insertion_auc_mean": _mean([r["insertion_auc"] for r in rows]),
+        "deletion_auc_mean": _mean(deletion),
+        "insertion_auc_mean": _mean(insertion),
+        "deletion_auc_ci95": _interval(deletion, seed),
+        "insertion_auc_ci95": _interval(insertion, seed),
         "per_image": rows,
     }
+
+
+def _interval(values: Sequence[float], seed: int) -> list[float] | None:
+    interval = bootstrap_ci(values, seed=seed)
+    return None if interval is None else list(interval)
 
 
 def _randomization_summary(results: Sequence[RandomizationResult], stages: Sequence[str]):
@@ -351,9 +365,11 @@ def summarize(result: EvaluationResult, cfg: Config) -> dict[str, Any]:
         methods[name] = {
             "complete": complete,
             "errors": errors,
-            "predicted_class": _curve_summary(records, name, "deletion", "insertion"),
+            "predicted_class": _curve_summary(
+                records, name, "deletion", "insertion", cfg.eval.seed
+            ),
             "true_class_on_misclassified": _curve_summary(
-                records, name, "true_deletion", "true_insertion"
+                records, name, "true_deletion", "true_insertion", cfg.eval.seed
             ),
             "randomization": _randomization_summary(
                 result.randomization.get(name, []), result.stages
@@ -376,6 +392,8 @@ def summarize(result: EvaluationResult, cfg: Config) -> dict[str, Any]:
             for r in records
         ],
         "explained_class": "predicted",
+        "intervals": "percentile bootstrap of the mean over images, 95%, 2000 resamples, "
+        f"seed {cfg.eval.seed}",
         "deletion": {
             "fill": cfg.eval.deletion_fill,
             "fractions": fraction_grid(cfg.eval.steps),
