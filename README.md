@@ -111,7 +111,7 @@ ExplainVision/
 │   ├── pipeline.py               # explain_image: the one path the CLI, app and eval share
 │   ├── evaluation.py, runner.py  # the evaluation run behind eval/run_explanations.py
 │   ├── batch.py                  # explain every image in a folder
-│   └── cli.py                    # explainvision explain | batch | score | methods | layers | check | app
+│   └── cli.py                    # explain | batch | score | classes | methods | layers | check | app
 ├── eval/                         # scripts that write logs, metrics JSON and manifests
 │   ├── runs/                     # one directory per run worth keeping
 │   └── manifests/                # failure-gallery manifests
@@ -144,6 +144,7 @@ explainvision explain photo.jpg --config configs/convnext.yaml   # also mobilene
 explainvision explain photo.jpg --json summary.json --save-maps maps/   # top-k and timings as JSON, maps as .npy
 explainvision batch my_photos/ --config configs/resnet50.yaml --out-dir explanations/   # a figure and JSON per image
 explainvision score photo.jpg --config configs/resnet50.yaml   # deletion and insertion AUC on this one image
+explainvision classes photo.jpg --method gradcam --top 3   # does the map move with the class?
 explainvision methods                 # every method, its kind, and which are on
 explainvision layers --config configs/resnet50.yaml   # layers a CAM method can read
 ```

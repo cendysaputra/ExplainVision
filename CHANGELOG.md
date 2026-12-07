@@ -81,3 +81,5 @@ All notable changes to ExplainVision are listed here. The format follows
 - `explainvision methods`, which lists every method with its kind, whether it
   reads a layer and whether a config turns it on, and `explainvision score`,
   which prints deletion and insertion AUC per method for one image.
+- `explainvision classes`, which draws one method for each of the top
+  classes of an image, to see whether the map moves with the class.
