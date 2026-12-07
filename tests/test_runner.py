@@ -129,6 +129,7 @@ def test_image_dir_override_switches_the_source_to_a_folder(config_file, tmp_pat
     from explainvision.config import load_config
     from explainvision.runner import resolve_config
 
+    assert resolve_config(load_config(config_file), Overrides(seed=7)).eval.seed == 7
     cfg = resolve_config(load_config(config_file), Overrides(image_dir="photos"))
     assert cfg.eval.images == "folder"
     assert cfg.eval.image_dir == "photos"

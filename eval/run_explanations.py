@@ -35,6 +35,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--checkpoint", help="weight file for the CIFAR-10 CNN")
     parser.add_argument("--image-dir", help="evaluate the images in this folder instead")
     parser.add_argument("--regions", help="JSON boxes per image id, for the pointing game")
+    parser.add_argument("--seed", type=int, help="override eval.seed")
     parser.add_argument("--device", default="cpu", choices=DEVICE_CHOICES, help="auto picks a GPU")
     return parser
 
@@ -47,6 +48,7 @@ def main(argv: list[str] | None = None) -> int:
         checkpoint=args.checkpoint,
         image_dir=args.image_dir,
         regions=args.regions,
+        seed=args.seed,
     )
     try:
         run_dir = execute(

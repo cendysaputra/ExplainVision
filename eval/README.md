@@ -9,6 +9,7 @@ of these, run as written, with its run directory kept.
 | `run_explanations.py` | `runs/<run-id>/`: `config.yaml`, `metrics.json`, `eval.log`, `environment.txt`, `figures/`. |
 | `build_failure_manifest.py` | `manifests/<model>_failures.json`, read by the app's gallery tab. |
 | `summarize_run.py` | Nothing; prints the README results table from one run's `metrics.json`. |
+| `compare_runs.py` | Nothing; prints deletion and insertion AUC per method for several runs side by side. |
 | `inspect_checkpoint.py` | Nothing; prints how a weight file compares with a config. |
 
 ## A run directory
@@ -52,6 +53,17 @@ the predicted class otherwise. Each method's score is under
 `methods.<name>.pointing_game`, with the images that had no region counted
 separately. `eval.pointing_tolerance` grows each region by that many pixels.
 
+Each AUC mean comes with `deletion_auc_ci95` and `insertion_auc_ci95`: a
+percentile bootstrap interval of the mean over the images (2000 resamples,
+seeded by `eval.seed`). A wide interval says the image list is too short to
+rank the methods. `paired_comparison` counts, for each pair of methods, on how
+many images each one had the better curve.
+
+`methods.<name>.concentration` describes how peaked the maps are: the mean
+Gini coefficient (0 flat, near 1 one pixel), the mean normalized entropy (1
+flat) and the mean share of the map's mass in its top 10% of pixels. A
+concentrated map is easier to read, not more faithful.
+
 `method_agreement` compares the methods with each other on the same image
 and the predicted class: the mean Spearman rank correlation over all pixels,
 and the mean intersection over union of each map's top 10% of pixels, for
@@ -69,6 +81,8 @@ python eval/run_explanations.py --config configs/resnet50.yaml --num-images 20
 python eval/run_explanations.py --config configs/cifar10_cnn.yaml --checkpoint checkpoints/cifar10_cnn.pt
 python eval/run_explanations.py --config configs/resnet50.yaml --image-dir my_photos/
 python eval/run_explanations.py --config configs/resnet50.yaml --image-dir my_photos/ --regions my_photos/boxes.json
+python eval/summarize_run.py eval/runs/<run-id>
+python eval/compare_runs.py eval/runs/<run-a> eval/runs/<run-b>
 python eval/build_failure_manifest.py --checkpoint checkpoints/cifar10_cnn.pt
 ```
 

@@ -17,6 +17,7 @@ what this module returns and the state of the git tree.
 
 from __future__ import annotations
 
+import itertools
 import logging
 import math
 from collections.abc import Mapping, Sequence
@@ -30,10 +31,12 @@ from explainvision.config import Config
 from explainvision.datasets import EvalImage
 from explainvision.explainers import Explainer
 from explainvision.metrics.agreement import PairAgreement, pairwise_agreement
+from explainvision.metrics.concentration import Concentration, concentration
 from explainvision.metrics.deletion import Curve, deletion_curve, fraction_grid, insertion_curve
 from explainvision.metrics.pointing import PointingResult, is_hit, pointing_game
 from explainvision.metrics.randomization import RandomizationResult, randomization_test
 from explainvision.metrics.runtime import RuntimeResult
+from explainvision.metrics.stats import bootstrap_ci, paired_wins
 from explainvision.models.base import LoadedModel
 from explainvision.pipeline import explain_image
 from explainvision.regions import Box, model_region
@@ -58,6 +61,8 @@ class MethodRecord:
     true_insertion: Curve | None = None
     #: Whether the map's peak fell in the image's region; ``None`` without a region.
     pointing_hit: bool | None = None
+    #: How concentrated the predicted-class map is (descriptive only).
+    concentration: Concentration | None = None
 
 
 @dataclass
@@ -125,6 +130,7 @@ def score_image(
         else:
             explanation = report.explanations[name]
             method.seconds = explanation.seconds
+            method.concentration = concentration(explanation.heatmap)
             method.deletion, method.insertion = image_curves(
                 loaded, report.batch, explanation.heatmap, report.class_index, cfg
             )
@@ -242,7 +248,11 @@ def _mean(values: Sequence[float]) -> float | None:
 
 
 def _curve_summary(
-    records: Sequence[ImageRecord], name: str, deletion_attr: str, insertion_attr: str
+    records: Sequence[ImageRecord],
+    name: str,
+    deletion_attr: str,
+    insertion_attr: str,
+    seed: int = 0,
 ) -> dict[str, Any]:
     rows = []
     for record in records:
@@ -260,12 +270,21 @@ def _curve_summary(
                 "insertion_curve": insertion.probabilities,
             }
         )
+    deletion = [r["deletion_auc"] for r in rows]
+    insertion = [r["insertion_auc"] for r in rows]
     return {
         "images": len(rows),
-        "deletion_auc_mean": _mean([r["deletion_auc"] for r in rows]),
-        "insertion_auc_mean": _mean([r["insertion_auc"] for r in rows]),
+        "deletion_auc_mean": _mean(deletion),
+        "insertion_auc_mean": _mean(insertion),
+        "deletion_auc_ci95": _interval(deletion, seed),
+        "insertion_auc_ci95": _interval(insertion, seed),
         "per_image": rows,
     }
+
+
+def _interval(values: Sequence[float], seed: int) -> list[float] | None:
+    interval = bootstrap_ci(values, seed=seed)
+    return None if interval is None else list(interval)
 
 
 def _randomization_summary(results: Sequence[RandomizationResult], stages: Sequence[str]):
@@ -314,6 +333,39 @@ def _agreement_summary(records: Sequence[ImageRecord]) -> dict[str, Any]:
     }
 
 
+def _concentration_summary(records: Sequence[ImageRecord], name: str) -> dict[str, Any]:
+    values = [c for r in records if (c := r.methods[name].concentration) is not None]
+    return {
+        "images": len(values),
+        "gini_mean": _mean([c.gini for c in values]),
+        "entropy_mean": _mean([c.entropy for c in values]),
+        "top10_mass_mean": _mean([c.top_mass for c in values]),
+    }
+
+
+def _paired_summary(records: Sequence[ImageRecord], names: Sequence[str]) -> list[dict[str, Any]]:
+    """For each pair of methods, on the images both scored, which one did better."""
+    rows = []
+    for first, second in itertools.combinations(names, 2):
+        both = [
+            (r.methods[first], r.methods[second])
+            for r in records
+            if r.methods[first].deletion is not None and r.methods[second].deletion is not None
+        ]
+        deletion_a = [a.deletion.auc for a, _ in both if a.deletion]
+        deletion_b = [b.deletion.auc for _, b in both if b.deletion]
+        insertion_a = [a.insertion.auc for a, _ in both if a.insertion]
+        insertion_b = [b.insertion.auc for _, b in both if b.insertion]
+        rows.append(
+            {
+                "methods": [first, second],
+                "deletion": paired_wins(deletion_a, deletion_b, lower_is_better=True),
+                "insertion": paired_wins(insertion_a, insertion_b, lower_is_better=False),
+            }
+        )
+    return rows
+
+
 def _pointing(records: Sequence[ImageRecord], name: str, cfg: Config) -> PointingResult:
     hits = sum(1 for r in records if r.methods[name].pointing_hit is True)
     misses = sum(1 for r in records if r.methods[name].pointing_hit is False)
@@ -351,15 +403,18 @@ def summarize(result: EvaluationResult, cfg: Config) -> dict[str, Any]:
         methods[name] = {
             "complete": complete,
             "errors": errors,
-            "predicted_class": _curve_summary(records, name, "deletion", "insertion"),
+            "predicted_class": _curve_summary(
+                records, name, "deletion", "insertion", cfg.eval.seed
+            ),
             "true_class_on_misclassified": _curve_summary(
-                records, name, "true_deletion", "true_insertion"
+                records, name, "true_deletion", "true_insertion", cfg.eval.seed
             ),
             "randomization": _randomization_summary(
                 result.randomization.get(name, []), result.stages
             ),
             "runtime": result.runtime[name].to_dict(),
             "pointing_game": _pointing(records, name, cfg).to_dict(),
+            "concentration": _concentration_summary(records, name),
         }
 
     labeled = [r for r in records if r.label is not None]
@@ -376,6 +431,8 @@ def summarize(result: EvaluationResult, cfg: Config) -> dict[str, Any]:
             for r in records
         ],
         "explained_class": "predicted",
+        "intervals": "percentile bootstrap of the mean over images, 95%, 2000 resamples, "
+        f"seed {cfg.eval.seed}",
         "deletion": {
             "fill": cfg.eval.deletion_fill,
             "fractions": fraction_grid(cfg.eval.steps),
@@ -391,6 +448,7 @@ def summarize(result: EvaluationResult, cfg: Config) -> dict[str, Any]:
         "methods": methods,
         "incomplete_methods": incomplete,
         "method_agreement": _agreement_summary(records),
+        "paired_comparison": _paired_summary(records, list(result.runtime)),
         "pointing_game": _pointing_header(records, cfg),
         "agreement_on_image_list": {
             "labeled_images": len(labeled),
