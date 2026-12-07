@@ -1,0 +1,42 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Datasets and local images
+data/
+
+# Checkpoints and weights (they keep their own licenses)
+checkpoints/
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+
+# Run artifacts that are not metrics. A run directory keeps its
+# config.yaml, metrics.json, eval.log, environment.txt and small figures.
+eval/runs/*/cache/
+eval/runs/*/tensors/
+eval/scratch/
+
+# Editors and OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Streamlit local secrets
+.streamlit/secrets.toml
