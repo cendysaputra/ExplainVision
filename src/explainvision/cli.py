@@ -1,12 +1,20 @@
-"""Command-line entry point: ``explainvision`` or ``python -m explainvision``."""
+"""Command-line entry point: ``explainvision`` or ``python -m explainvision``.
+
+explainvision explain photo.jpg --config configs/resnet50.yaml --out cmp.png
+explainvision layers --config configs/resnet50.yaml
+explainvision check
+"""
 
 from __future__ import annotations
 
 import argparse
 import sys
 from collections.abc import Sequence
+from dataclasses import replace
+from pathlib import Path
 
 from explainvision import __version__
+from explainvision.config import ALL_METHODS, ConfigError, load_config
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -15,12 +23,96 @@ def build_parser() -> argparse.ArgumentParser:
         description="See why an image classifier made its prediction.",
     )
     parser.add_argument("--version", action="version", version=f"explainvision {__version__}")
+    sub = parser.add_subparsers(dest="command")
+
+    explain = sub.add_parser("explain", help="explain one image and save the comparison figure")
+    explain.add_argument("image", type=Path, help="a PNG, JPEG or WEBP file")
+    explain.add_argument("--config", type=Path, default=Path("configs/resnet50.yaml"))
+    explain.add_argument("--methods", nargs="+", choices=ALL_METHODS, help="override the config")
+    explain.add_argument("--class", dest="class_index", type=int, help="class index to explain")
+    explain.add_argument("--layer", help="target layer for the CAM methods")
+    explain.add_argument("--k", type=int, default=5, help="how many top classes to list")
+    explain.add_argument("--checkpoint", type=Path, help="weight file for the CIFAR-10 CNN")
+    explain.add_argument("--out", type=Path, default=Path("explanation.png"))
+
+    layers = sub.add_parser("layers", help="list the layers a CAM method can read")
+    layers.add_argument("--config", type=Path, default=Path("configs/resnet50.yaml"))
+
+    sub.add_parser("check", help="report the installed libraries")
     return parser
+
+
+def _cmd_explain(args: argparse.Namespace) -> int:
+    from explainvision.figures import comparison_figure, save_figure
+    from explainvision.models import load_model
+    from explainvision.pipeline import explain_image
+    from explainvision.utils.image import load_image
+
+    cfg = load_config(args.config)
+    explain_cfg = cfg.explain
+    if args.methods:
+        explain_cfg = replace(explain_cfg, methods=tuple(args.methods))
+    loaded = load_model(cfg.model, checkpoint=args.checkpoint)
+    report = explain_image(
+        loaded,
+        load_image(args.image),
+        cfg=explain_cfg,
+        class_index=args.class_index,
+        layer=args.layer,
+        k=args.k,
+    )
+    print(f"model:  {cfg.model.name} [{loaded.checkpoint_id}]")
+    print(f"input:  {loaded.preprocessor.name}")
+    for rank, p in enumerate(report.predictions, start=1):
+        print(f"  {rank}. {p.label:30s} {p.probability:.4f}  (logit {p.logit:.3f})")
+    print(f"explaining class {report.class_index} ({report.class_label}) at layer {report.layer}")
+    for name, explanation in report.explanations.items():
+        h, w = explanation.grid
+        print(f"  {name:22s} {h}x{w} map, {explanation.seconds:.2f} s")
+    for name, message in report.errors.items():
+        print(f"  {name:22s} failed: {message}", file=sys.stderr)
+    fig = comparison_figure(report, alpha=explain_cfg.alpha, colormap=explain_cfg.colormap)
+    print(f"saved {save_figure(fig, args.out)}")
+    return 1 if report.errors and not report.explanations else 0
+
+
+def _cmd_layers(args: argparse.Namespace) -> int:
+    import torch
+
+    from explainvision.models import load_model
+    from explainvision.models.layers import layer_output_shape, spatial_layer_names
+
+    cfg = load_config(args.config)
+    loaded = load_model(cfg.model, pretrained=False)
+    h, w = loaded.preprocessor.input_size
+    batch = torch.zeros(1, 3, h, w)
+    for name in spatial_layer_names(loaded.model, batch):
+        marker = "  <- default" if name == cfg.model.target_layer else ""
+        print(f"{name:40s} {layer_output_shape(loaded.model, name, batch)}{marker}")
+    return 0
+
+
+def _cmd_check() -> int:
+    from explainvision.utils.env import library_versions
+
+    for name, version in library_versions().items():
+        print(f"{name:18s} {version}")
+    return 0
 
 
 def main(argv: Sequence[str] | None = None) -> int:
     parser = build_parser()
-    parser.parse_args(argv)
+    args = parser.parse_args(argv)
+    try:
+        if args.command == "explain":
+            return _cmd_explain(args)
+        if args.command == "layers":
+            return _cmd_layers(args)
+        if args.command == "check":
+            return _cmd_check()
+    except (ConfigError, FileNotFoundError, ValueError) as exc:
+        print(f"explainvision: {exc}", file=sys.stderr)
+        return 2
     parser.print_help()
     return 0
 

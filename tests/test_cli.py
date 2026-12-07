@@ -1,0 +1,69 @@
+import numpy as np
+import torch
+from PIL import Image
+
+from explainvision.cli import main
+from explainvision.config import load_config
+from explainvision.models.cifar_cnn import build_network
+
+
+def _checkpoint(tmp_path, configs_dir):
+    cfg = load_config(configs_dir / "cifar10_cnn.yaml").model
+    torch.manual_seed(0)
+    path = tmp_path / "cnn.pt"
+    torch.save(build_network(cfg).state_dict(), path)
+    return path
+
+
+def _image(tmp_path):
+    path = tmp_path / "photo.png"
+    rng = np.random.default_rng(0)
+    Image.fromarray(rng.integers(0, 255, (48, 64, 3), dtype=np.uint8)).save(path)
+    return path
+
+
+def test_explain_writes_a_figure(tmp_path, configs_dir, capsys):
+    out = tmp_path / "cmp.png"
+    code = main(
+        [
+            "explain",
+            str(_image(tmp_path)),
+            "--config",
+            str(configs_dir / "cifar10_cnn.yaml"),
+            "--checkpoint",
+            str(_checkpoint(tmp_path, configs_dir)),
+            "--methods",
+            "gradcam",
+            "saliency",
+            "--k",
+            "3",
+            "--out",
+            str(out),
+        ]
+    )
+    text = capsys.readouterr().out
+    assert code == 0
+    assert out.is_file()
+    assert "explaining class" in text
+    assert "gradcam" in text and "8x8 map" in text
+    assert "saliency" in text and "32x32 map" in text
+
+
+def test_explain_without_a_checkpoint_says_so(tmp_path, configs_dir, capsys):
+    code = main(
+        ["explain", str(_image(tmp_path)), "--config", str(configs_dir / "cifar10_cnn.yaml")]
+    )
+    assert code == 2
+    assert "checkpoint" in capsys.readouterr().err
+
+
+def test_layers_marks_the_default(configs_dir, capsys):
+    assert main(["layers", "--config", str(configs_dir / "cifar10_cnn.yaml")]) == 0
+    out = capsys.readouterr().out
+    assert "features.19" in out and "<- default" in out
+    assert "classifier" not in out
+
+
+def test_check_lists_versions(capsys):
+    assert main(["check"]) == 0
+    assert "torch" in capsys.readouterr().out
