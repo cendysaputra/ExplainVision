@@ -139,7 +139,9 @@ def report_json(report: ImageReport, *, image_name: str, model_name: str, checkp
     return json.dumps(summary, indent=2) + "\n"
 
 
-def figure_png(report: ImageReport, *, colormap: str, alpha: float) -> bytes:
+def figure_png(
+    report: ImageReport, *, colormap: str, alpha: float, outline_top: float | None = None
+) -> bytes:
     """The side-by-side comparison figure as PNG bytes, for the download button."""
     import io
 
@@ -147,7 +149,7 @@ def figure_png(report: ImageReport, *, colormap: str, alpha: float) -> bytes:
 
     from explainvision.figures import comparison_figure
 
-    fig = comparison_figure(report, alpha=alpha, colormap=colormap)
+    fig = comparison_figure(report, alpha=alpha, colormap=colormap, outline_top=outline_top)
     buffer = io.BytesIO()
     fig.savefig(buffer, format="png", dpi=120)
     plt.close(fig)
