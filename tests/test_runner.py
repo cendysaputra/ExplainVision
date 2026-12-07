@@ -146,6 +146,8 @@ def test_a_regions_file_scores_the_pointing_game(config_file, tmp_path):
     assert metrics["methods"]["saliency"]["pointing_game"]["hits"] == 2
     log = (run_dir / "eval.log").read_text()
     assert "cover 2 of the images" in log
+    assert "figures/pointing_first_region.png" in metrics["figures"]
+    assert (run_dir / "figures" / "pointing_first_region.png").is_file()
 
 
 def test_a_bad_regions_file_stops_the_run(config_file, tmp_path):

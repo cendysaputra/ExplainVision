@@ -18,9 +18,15 @@ from explainvision.config import Config, load_config
 from explainvision.datasets import DEFAULT_ROOT, EvalImage, eval_images
 from explainvision.evaluation import run_evaluation, summarize
 from explainvision.explainers import build_explainers
-from explainvision.figures import curves_figure, randomization_figure, save_figure
+from explainvision.figures import (
+    curves_figure,
+    pointing_figure,
+    randomization_figure,
+    save_figure,
+)
 from explainvision.models.base import LoadedModel
-from explainvision.regions import load_regions
+from explainvision.pipeline import explain_image
+from explainvision.regions import load_regions, model_region
 from explainvision.rundir import (
     RUNS_DIR,
     attach_log,
@@ -66,7 +72,40 @@ def resolve_config(cfg: Config, overrides: Overrides) -> Config:
     return replace(cfg, model=model, explain=explain, eval=evaluation)
 
 
-def _save_figures(run_dir: Path, result, loaded: LoadedModel, images, cfg: Config) -> list[str]:
+def _pointing_example(
+    run_dir: Path, result, loaded: LoadedModel, images, cfg: Config, explainers, regions
+) -> Path | None:
+    """The pointing-game figure for the first image that has a region."""
+    for item, record in zip(images, result.images, strict=False):
+        if not record.has_region:
+            continue
+        region = model_region(item.image, regions[item.image_id], loaded.preprocessor)
+        assert region is not None
+        class_index = item.label if item.label is not None else record.predicted
+        report = explain_image(loaded, item.image, explainers=explainers, class_index=class_index)
+        heatmaps = {name: e.heatmap for name, e in report.explanations.items()}
+        fig = pointing_figure(
+            report.model_input,
+            region,
+            heatmaps,
+            tolerance=cfg.eval.pointing_tolerance,
+            colormap=cfg.explain.colormap,
+            alpha=cfg.explain.alpha,
+            title=f"{item.image_id}: {loaded.labels[class_index]}",
+        )
+        return save_figure(fig, run_dir / "figures" / "pointing_first_region.png")
+    return None
+
+
+def _save_figures(
+    run_dir: Path,
+    result,
+    loaded: LoadedModel,
+    images,
+    cfg: Config,
+    explainers=None,
+    regions=None,
+) -> list[str]:
     saved = []
     first = result.images[0]
     pairs = {
@@ -84,7 +123,11 @@ def _save_figures(run_dir: Path, result, loaded: LoadedModel, images, cfg: Confi
                 results[0], model_input, colormap=cfg.explain.colormap, alpha=cfg.explain.alpha
             )
             saved.append(save_figure(fig, run_dir / "figures" / f"randomization_{name}.png"))
-    return [str(p.relative_to(run_dir)) for p in saved]
+    if regions and explainers:
+        example = _pointing_example(run_dir, result, loaded, images, cfg, explainers, regions)
+        if example is not None:
+            saved.append(example)
+    return [p.relative_to(run_dir).as_posix() for p in saved]
 
 
 def execute(
@@ -140,7 +183,9 @@ def execute(
             loaded, explainers, images, cfg, device=device_name, log=log, regions=regions
         )
         metrics = summarize(result, cfg)
-        metrics["figures"] = _save_figures(run_dir, result, loaded, images, cfg)
+        metrics["figures"] = _save_figures(
+            run_dir, result, loaded, images, cfg, explainers, regions
+        )
         metrics["wall_seconds"] = time.perf_counter() - start
         finished = True
     except Exception:
