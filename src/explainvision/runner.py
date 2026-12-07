@@ -1,0 +1,166 @@
+"""One evaluation run from config to ``eval/runs/<run-id>/``.
+
+This is the code behind ``eval/run_explanations.py``. The script parses
+arguments; everything that decides what lands in the run directory lives here
+so it can be tested.
+"""
+
+from __future__ import annotations
+
+import time
+from dataclasses import dataclass, replace
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+from explainvision import __version__
+from explainvision.config import Config, load_config
+from explainvision.datasets import DEFAULT_ROOT, EvalImage, eval_images
+from explainvision.evaluation import run_evaluation, summarize
+from explainvision.explainers import build_explainers
+from explainvision.figures import curves_figure, randomization_figure, save_figure
+from explainvision.models.base import LoadedModel
+from explainvision.rundir import (
+    RUNS_DIR,
+    attach_log,
+    close_log,
+    create_run_dir,
+    make_run_id,
+    reportability,
+    write_config,
+    write_environment,
+    write_metrics,
+)
+from explainvision.utils.env import device_description, git_is_clean, git_revision
+
+
+@dataclass(frozen=True)
+class Overrides:
+    """Command-line changes to the config; each one ends up in ``config.yaml``."""
+
+    methods: tuple[str, ...] | None = None
+    num_images: int | None = None
+    checkpoint: str | None = None
+
+
+def resolve_config(cfg: Config, overrides: Overrides) -> Config:
+    explain, evaluation, model = cfg.explain, cfg.eval, cfg.model
+    if overrides.methods:
+        explain = replace(explain, methods=tuple(overrides.methods))
+    if overrides.num_images is not None:
+        if overrides.num_images < 1:
+            raise ValueError("--num-images must be at least 1")
+        evaluation = replace(evaluation, num_images=overrides.num_images)
+    if overrides.checkpoint:
+        model = replace(model, checkpoint=overrides.checkpoint)
+    return replace(cfg, model=model, explain=explain, eval=evaluation)
+
+
+def _save_figures(run_dir: Path, result, loaded: LoadedModel, images, cfg: Config) -> list[str]:
+    saved = []
+    first = result.images[0]
+    pairs = {
+        name: (m.deletion, m.insertion)
+        for name, m in first.methods.items()
+        if m.deletion is not None and m.insertion is not None
+    }
+    if pairs:
+        fig = curves_figure(pairs, title=f"{first.image_id}: {loaded.labels[first.predicted]}")
+        saved.append(save_figure(fig, run_dir / "figures" / "curves_first_image.png"))
+    model_input = loaded.preprocessor.to_display(loaded.preprocessor(images[0].image))
+    for name, results in result.randomization.items():
+        if results:
+            fig = randomization_figure(
+                results[0], model_input, colormap=cfg.explain.colormap, alpha=cfg.explain.alpha
+            )
+            saved.append(save_figure(fig, run_dir / "figures" / f"randomization_{name}.png"))
+    return [str(p.relative_to(run_dir)) for p in saved]
+
+
+def execute(
+    config_path: str | Path,
+    *,
+    overrides: Overrides | None = None,
+    run_id: str | None = None,
+    runs_dir: str | Path = RUNS_DIR,
+    data_root: str | Path = DEFAULT_ROOT,
+    repo_root: str | Path = ".",
+    loaded: LoadedModel | None = None,
+    images: list[EvalImage] | None = None,
+) -> Path:
+    """Run the evaluation and return the run directory.
+
+    ``loaded`` and ``images`` replace the model and the image source named in
+    the config; the tests use them, a real run does not.
+    """
+    cfg = resolve_config(load_config(config_path), overrides or Overrides())
+    revision = git_revision(repo_root)
+    clean_at_start = git_is_clean(repo_root)
+    run_dir = create_run_dir(run_id or make_run_id(cfg.model.name, revision), runs_dir)
+    log = attach_log(run_dir)
+    started = datetime.now(timezone.utc)
+    finished = False
+    metrics: dict[str, Any] = {}
+    try:
+        write_config(run_dir, cfg)
+        write_environment(run_dir, repo_root)
+        log.info("run %s, config %s, git %s", run_dir.name, config_path, revision or "unknown")
+        if not clean_at_start:
+            log.warning("the git tree has uncommitted changes; this run will not be reportable")
+        if loaded is None:
+            from explainvision.models import load_model
+
+            loaded = load_model(cfg.model, checkpoint=cfg.model.checkpoint)
+        log.info("model %s [%s]", cfg.model.name, loaded.checkpoint_id)
+        if images is None:
+            images = eval_images(cfg.eval, data_root)
+        images = images[: cfg.eval.num_images]
+        log.info("%d image(s) from %s", len(images), cfg.eval.images)
+        explainers = build_explainers(cfg.explain)
+        start = time.perf_counter()
+        result = run_evaluation(
+            loaded, explainers, images, cfg, device=device_description(), log=log
+        )
+        metrics = summarize(result, cfg)
+        metrics["figures"] = _save_figures(run_dir, result, loaded, images, cfg)
+        metrics["wall_seconds"] = time.perf_counter() - start
+        finished = True
+    except Exception:
+        log.exception("the run stopped")
+        raise
+    finally:
+        reportable, reasons = reportability(
+            finished=finished,
+            clean_at_start=clean_at_start,
+            clean_at_end=git_is_clean(repo_root),
+            incomplete_methods=list(metrics.get("incomplete_methods", [])),
+            random_weights=loaded is not None and "random init" in loaded.checkpoint_id,
+        )
+        header = {
+            "run_id": run_dir.name,
+            "reportable": reportable,
+            "not_reportable_because": reasons,
+            "finished": finished,
+            "started_utc": started.isoformat(),
+            "ended_utc": datetime.now(timezone.utc).isoformat(),
+            "explainvision": __version__,
+            "git_revision": revision,
+            "config_path": str(config_path),
+            "model": {
+                "name": cfg.model.name,
+                "family": cfg.model.family,
+                "checkpoint_id": loaded.checkpoint_id if loaded is not None else None,
+                "checkpoint_sha256": cfg.model.checkpoint_sha256,
+                "source_repo": cfg.model.source_repo,
+                "source_commit": cfg.model.source_commit,
+                "target_layer": cfg.model.target_layer,
+                "score": cfg.model.score,
+            },
+            "seed": cfg.eval.seed,
+            "explain_seed": cfg.explain.seed,
+            "image_source": cfg.eval.images,
+        }
+        write_metrics(run_dir, header | metrics)
+        log.info("reportable: %s%s", reportable, "" if reportable else f" ({'; '.join(reasons)})")
+        close_log(log)
+    return run_dir
