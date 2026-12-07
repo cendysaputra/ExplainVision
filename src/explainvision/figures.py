@@ -62,6 +62,34 @@ def comparison_figure(
     return fig
 
 
+def class_figure(
+    reports: list[ImageReport], method: str, *, alpha: float = 0.5, colormap: str = "turbo"
+) -> Figure:
+    """The same method for several classes of one image, one overlay per class."""
+    columns = 1 + len(reports)
+    fig, axes = plt.subplots(1, columns, figsize=(2.4 * columns, 2.8), squeeze=False)
+    row = axes[0]
+    row[0].imshow(reports[0].model_input)
+    row[0].set_title("model input", fontsize=9)
+    probabilities = {p.index: p.probability for p in reports[0].predictions}
+    for ax, report in zip(row[1:], reports, strict=True):
+        explanation = report.explanations.get(method)
+        if explanation is None:
+            ax.text(0.5, 0.5, report.errors.get(method, "no map"), ha="center", fontsize=7)
+        else:
+            ax.imshow(overlay(report.model_input, explanation.heatmap, alpha, colormap))
+        p = probabilities.get(report.class_index)
+        ax.set_title(
+            f"{report.class_label[:20]}\n" + ("" if p is None else f"p={p:.2f}"), fontsize=8
+        )
+    for ax in row:
+        ax.set_xticks([])
+        ax.set_yticks([])
+    fig.suptitle(f"{LABELS.get(method, method)} for each of the top classes", fontsize=9)
+    fig.tight_layout()
+    return fig
+
+
 def curves_figure(curves: Mapping[str, tuple[Curve, Curve]], *, title: str | None = None) -> Figure:
     """Deletion and insertion curves of several methods on one image.
 
