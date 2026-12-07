@@ -1,0 +1,21 @@
+# torchvision EfficientNet-B0 with ImageNet weights (Tan and Le, 2019).
+# A second backbone, so a heatmap is not an artifact of one architecture.
+model:
+  name: EfficientNet-B0 (ImageNet)
+  family: torchvision
+  constructor: efficientnet_b0
+  weights: EfficientNet_B0_Weights.IMAGENET1K_V1
+  # The final 1x1 conv block (320 -> 1280 channels), still on a spatial grid.
+  target_layer: features.8
+  score: logit
+  randomization_stages:
+    [classifier, features.8, features.7, features.6, features.5, features.4, features.3, features.2, features.1]
+
+explain:
+  methods: [gradcam, gradcampp, scorecam, integrated_gradients, saliency]
+  ig_steps: 50
+  ig_baseline: zeros
+  scorecam_batch_size: 32
+  seed: 0
+  colormap: turbo
+  alpha: 0.5
