@@ -113,7 +113,7 @@ ExplainVision/
 │   ├── pipeline.py               # explain_image: the one path the CLI, app and eval share
 │   ├── evaluation.py, runner.py  # the evaluation run behind eval/run_explanations.py
 │   ├── batch.py                  # explain every image in a folder
-│   └── cli.py                    # explain | batch | score | classes | methods | layers | check | app
+│   └── cli.py                    # explain | batch | score | classes | methods | layers | labels | check | app
 ├── eval/                         # scripts that write logs, metrics JSON and manifests
 │   ├── runs/                     # one directory per run worth keeping
 │   └── manifests/                # failure-gallery manifests
@@ -151,6 +151,8 @@ explainvision classes photo.jpg --method gradcam --top 3   # does the map move w
 explainvision explain photo.jpg --outline 0.2   # draw a white edge around each map's top 20% of pixels
 explainvision methods                 # every method, its kind, and which are on
 explainvision layers --config configs/resnet50.yaml   # layers a CAM method can read
+explainvision labels cat --config configs/resnet50.yaml   # class indexes and names, e.g. 281 tabby
+explainvision explain photo.jpg --class tabby   # explain a class by its exact name
 ```
 
 Open the demo page. [docs/app.md](docs/app.md) walks through each control.
