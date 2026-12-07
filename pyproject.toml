@@ -1,0 +1,73 @@
+[build-system]
+requires = ["setuptools>=77", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "explainvision"
+description = "See why an image classifier made its prediction: Grad-CAM, Score-CAM, Integrated Gradients and more, side by side."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Cendy Saputra" }]
+requires-python = ">=3.10"
+dynamic = ["version"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Operating System :: OS Independent",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+    "Topic :: Scientific/Engineering :: Image Recognition",
+]
+# The planned runtime. Lower bounds are the versions the code was written
+# against; upper bounds stop a major release from changing the maps silently.
+# Every evaluation run records the exact versions it imported.
+dependencies = [
+    "torch>=2.1,<3",
+    "torchvision>=0.16,<1",
+    "grad-cam>=1.5,<1.6",
+    "captum>=0.7,<1",
+    "opencv-python-headless>=4.8",
+    "matplotlib>=3.7,<4",
+    "numpy>=1.24",
+    "pillow>=10",
+    "pyyaml>=6,<7",
+    "scipy>=1.10,<2",
+]
+
+[project.optional-dependencies]
+app = ["streamlit>=1.30,<2"]
+dev = ["pytest>=7.4", "ruff>=0.4", "mypy>=1.8", "types-PyYAML"]
+
+[project.urls]
+Homepage = "https://github.com/cendysaputra/ExplainVision"
+
+[project.scripts]
+explainvision = "explainvision.cli:main"
+
+[tool.setuptools.dynamic]
+version = { attr = "explainvision.__version__" }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+src = ["src", "tests", "eval", "app"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "NPY"]
+
+[tool.mypy]
+python_version = "3.10"
+files = ["src/explainvision"]
+ignore_missing_imports = true
+warn_unused_ignores = true
+warn_redundant_casts = true
+check_untyped_defs = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+markers = [
+    "pretrained: needs torchvision pretrained weights downloaded from the internet",
+]
