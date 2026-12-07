@@ -259,6 +259,7 @@ def _cmd_batch(args: argparse.Namespace) -> int:
     for name, message in result.failed.items():
         print(f"  {name:30s} failed: {message}", file=sys.stderr)
     print(f"explained {len(result.explained)} images into {result.out_dir}")
+    print(f"open {result.out_dir / 'index.html'} to look through them")
     return 1 if result.failed and not result.explained else 0
 
 

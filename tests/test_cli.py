@@ -139,7 +139,10 @@ def test_batch_explains_a_folder(tmp_path, configs_dir, capsys):
     )
     assert code == 0
     assert (out / "photo.png").is_file() and (out / "index.json").is_file()
-    assert "explained 1 images" in capsys.readouterr().out
+    assert (out / "index.html").is_file()
+    printed = capsys.readouterr().out
+    assert "explained 1 images" in printed
+    assert "index.html to look through them" in printed
 
 
 def test_batch_on_an_empty_folder_exits_2(tmp_path, configs_dir, capsys):
