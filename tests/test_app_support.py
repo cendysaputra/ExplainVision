@@ -101,3 +101,23 @@ def test_report_json_and_figure_png_are_ready_to_download():
     assert data["image"] == "x.png" and data["model"] == "tiny"
     assert list(data["methods"]) == ["gradcam"]
     assert figure_png(report, colormap="turbo", alpha=0.5).startswith(b"\x89PNG")
+
+
+def test_agreement_rows_cover_each_pair_of_maps_on_the_page():
+    import numpy as np
+    from PIL import Image
+
+    from explainvision.app_support import agreement_rows
+    from explainvision.config import ExplainConfig
+    from explainvision.pipeline import explain_image
+    from helpers import tiny_loaded
+
+    image = Image.fromarray(np.random.default_rng(3).integers(0, 255, (20, 20, 3), np.uint8))
+    cfg = ExplainConfig.from_dict({"methods": ["gradcam", "saliency", "layercam"]})
+    rows = agreement_rows(explain_image(tiny_loaded(), image, cfg=cfg))
+    assert [r["methods"] for r in rows] == [
+        "Grad-CAM / Saliency",
+        "Grad-CAM / LayerCAM",
+        "Saliency / LayerCAM",
+    ]
+    assert all(set(r) == {"methods", "Spearman", "top 10% IoU"} for r in rows)
