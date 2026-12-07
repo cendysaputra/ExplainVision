@@ -81,3 +81,14 @@ def test_a_report_shows_inputs_bars_and_two_images_per_method():
     assert at.subheader[0].value.startswith("Explaining: ")
     markdown = " ".join(m.value for m in at.markdown)
     assert "Grad-CAM" in markdown and "Saliency" in markdown
+
+
+@pytest.mark.pretrained
+def test_resnet50_loads_with_its_layer_and_checkpoint_in_the_footer(app):
+    app.sidebar.selectbox[0].set_value("ResNet-50 (ImageNet)").run()
+    assert not app.exception, app.exception
+    assert NO_CHECKPOINT not in [i.value for i in app.info]
+    assert app.sidebar.selectbox[1].value == "layer4"
+    assert "layer3" in app.sidebar.selectbox[1].options
+    footer = next(c.value for c in app.caption if "checkpoint:" in c.value)
+    assert "IMAGENET1K" in footer
