@@ -54,6 +54,8 @@ class Overrides:
     image_dir: str | None = None
     #: A regions file for the pointing game, instead of ``eval.regions``.
     regions: str | None = None
+    #: The seed for sampling, randomization and bootstrap, instead of ``eval.seed``.
+    seed: int | None = None
 
 
 def resolve_config(cfg: Config, overrides: Overrides) -> Config:
@@ -68,6 +70,8 @@ def resolve_config(cfg: Config, overrides: Overrides) -> Config:
         evaluation = replace(evaluation, images="folder", image_dir=overrides.image_dir)
     if overrides.regions:
         evaluation = replace(evaluation, regions=overrides.regions)
+    if overrides.seed is not None:
+        evaluation = replace(evaluation, seed=overrides.seed)
     if overrides.checkpoint:
         model = replace(model, checkpoint=overrides.checkpoint)
     return replace(cfg, model=model, explain=explain, eval=evaluation)
