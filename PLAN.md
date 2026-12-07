@@ -270,10 +270,10 @@ Checked tasks are done in this repository. A later phase starts when the previou
 
 - [ ] Pin the VisionClassify CIFAR-10 CNN: architecture, weight file, and commit, in `configs/cifar10_cnn.yaml`.
 - [ ] Load that CNN and run one forward pass in a test.
-- [ ] Load torchvision ResNet-50 and one EfficientNet from named weights enums.
-- [ ] Use each weights enum's own transforms for ImageNet models, with a test against `weights.transforms()` on a fixed image.
+- [x] Load torchvision ResNet-50 and one EfficientNet from named weights enums.
+- [x] Use each weights enum's own transforms for ImageNet models, with a test against `weights.transforms()` on a fixed image.
 - [ ] Script the CIFAR-10 download into `data/`, and leave the files gitignored.
-- [ ] Tests for output shape and for finite logits on a dummy batch.
+- [x] Tests for output shape and for finite logits on a dummy batch.
 
 ### Phase 2 — Explainers
 
