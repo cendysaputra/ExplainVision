@@ -139,7 +139,10 @@ def test_batch_explains_a_folder(tmp_path, configs_dir, capsys):
     )
     assert code == 0
     assert (out / "photo.png").is_file() and (out / "index.json").is_file()
-    assert "explained 1 images" in capsys.readouterr().out
+    assert (out / "index.html").is_file()
+    printed = capsys.readouterr().out
+    assert "explained 1 images" in printed
+    assert "index.html to look through them" in printed
 
 
 def test_batch_on_an_empty_folder_exits_2(tmp_path, configs_dir, capsys):
@@ -275,3 +278,37 @@ def test_outline_refuses_a_share_outside_zero_to_one(tmp_path, value, capsys):
     with pytest.raises(SystemExit):
         main(["explain", str(tmp_path / "x.png"), "--outline", value])
     assert "at most 1" in capsys.readouterr().err
+
+
+def test_explain_takes_a_class_by_name_and_refuses_a_partial_one(tmp_path, configs_dir, capsys):
+    base = [
+        "explain",
+        str(_image(tmp_path)),
+        "--config",
+        str(configs_dir / "cifar10_cnn.yaml"),
+        "--checkpoint",
+        str(_checkpoint(tmp_path, configs_dir)),
+        "--methods",
+        "saliency",
+        "--out",
+        str(tmp_path / "cmp.png"),
+    ]
+    assert main([*base, "--class", "Cat"]) == 0
+    assert "explaining class 3 (cat)" in capsys.readouterr().out
+    assert main([*base, "--class", "auto"]) == 2
+    err = capsys.readouterr().err
+    assert "close: 1 'automobile'" in err
+
+
+def test_labels_lists_every_class_with_its_index(configs_dir, capsys):
+    assert main(["labels", "--config", str(configs_dir / "cifar10_cnn.yaml")]) == 0
+    rows = capsys.readouterr().out.splitlines()
+    assert len(rows) == 10
+    assert rows[3].split() == ["3", "cat"]
+
+
+def test_labels_searches_without_downloading_weights(configs_dir, capsys):
+    assert main(["labels", "tabby", "--config", str(configs_dir / "resnet50.yaml")]) == 0
+    assert capsys.readouterr().out.split() == ["281", "tabby"]
+    assert main(["labels", "no such thing", "--config", str(configs_dir / "resnet50.yaml")]) == 1
+    assert "no label contains" in capsys.readouterr().err

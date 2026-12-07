@@ -25,3 +25,40 @@ def test_logit_is_reported_beside_the_probability():
     with torch.no_grad():
         expected = loaded.model(tiny_batch())[0, best.index].item()
     assert best.logit == pytest.approx(expected)
+
+
+LABELS = ["tabby", "tiger cat", "Persian cat", "dog", "dog"]
+
+
+def test_resolve_class_takes_an_index_or_an_exact_name():
+    from explainvision.predict import resolve_class
+
+    assert resolve_class(LABELS, 2) == 2
+    assert resolve_class(LABELS, "1") == 1
+    assert resolve_class(LABELS, "Tabby") == 0
+    assert resolve_class(LABELS, " persian CAT ") == 2
+
+
+@pytest.mark.parametrize(
+    ("value", "message"),
+    [
+        ("5", "outside"),
+        ("-1", "outside"),
+        ("cat", "close: 1 'tiger cat', 2 'Persian cat'"),
+        ("zebra", "no class is called 'zebra'"),
+        ("dog", "names 2 classes"),
+    ],
+)
+def test_resolve_class_refuses_what_it_cannot_settle(value, message):
+    from explainvision.predict import resolve_class
+
+    with pytest.raises(ValueError, match=message):
+        resolve_class(LABELS, value)
+
+
+def test_find_labels_matches_part_of_a_name_ignoring_case():
+    from explainvision.predict import find_labels
+
+    assert find_labels(LABELS, "CAT") == [(1, "tiger cat"), (2, "Persian cat")]
+    with pytest.raises(ValueError):
+        find_labels(LABELS, "  ")

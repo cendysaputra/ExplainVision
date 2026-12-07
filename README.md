@@ -113,7 +113,7 @@ ExplainVision/
 │   ├── pipeline.py               # explain_image: the one path the CLI, app and eval share
 │   ├── evaluation.py, runner.py  # the evaluation run behind eval/run_explanations.py
 │   ├── batch.py                  # explain every image in a folder
-│   └── cli.py                    # explain | batch | score | classes | methods | layers | check | app
+│   └── cli.py                    # explain | batch | score | classes | methods | layers | labels | check | app
 ├── eval/                         # scripts that write logs, metrics JSON and manifests
 │   ├── runs/                     # one directory per run worth keeping
 │   └── manifests/                # failure-gallery manifests
@@ -144,13 +144,15 @@ explainvision explain photo.jpg --config configs/resnet50.yaml --out explanation
 explainvision explain photo.jpg --config configs/efficientnet.yaml --methods gradcam integrated_gradients
 explainvision explain photo.jpg --config configs/convnext.yaml   # also mobilenet_v3.yaml
 explainvision explain photo.jpg --json summary.json --save-maps maps/   # top-k and timings as JSON, maps as .npy
-explainvision batch my_photos/ --config configs/resnet50.yaml --out-dir explanations/   # a figure and JSON per image
+explainvision batch my_photos/ --config configs/resnet50.yaml --out-dir explanations/   # a figure and JSON per image, and index.html to browse them
 explainvision score photo.jpg --config configs/resnet50.yaml   # deletion and insertion AUC on this one image
 explainvision score photo.jpg --noise 5   # plus how far each map moves under small input noise
 explainvision classes photo.jpg --method gradcam --top 3   # does the map move with the class?
 explainvision explain photo.jpg --outline 0.2   # draw a white edge around each map's top 20% of pixels
 explainvision methods                 # every method, its kind, and which are on
 explainvision layers --config configs/resnet50.yaml   # layers a CAM method can read
+explainvision labels cat --config configs/resnet50.yaml   # class indexes and names, e.g. 281 tabby
+explainvision explain photo.jpg --class tabby   # explain a class by its exact name
 ```
 
 Open the demo page. [docs/app.md](docs/app.md) walks through each control.

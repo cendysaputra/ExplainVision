@@ -32,7 +32,10 @@ explainvision app --port 8502
 
 1. Upload a PNG, JPEG or WEBP file.
 2. Pick the class to explain. The first entry is the model's top class, and
-   each entry shows its probability.
+   each entry shows its probability. To explain a class outside the top-k,
+   type its exact label or its index in **Or type any class by name or index**.
+   A name that matches no class, or only part of one, keeps the pick and
+   lists the close matches.
 3. Each method gets an overlay and its raw map at the grid it was computed on.
    A method that fails shows its error and the others still run.
 4. Open **How much do the methods agree?** for the rank correlation and the

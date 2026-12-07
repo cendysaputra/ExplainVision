@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 import torch
@@ -51,3 +52,37 @@ def top_k(loaded: LoadedModel, batch: torch.Tensor, k: int = 5) -> list[Predicti
         )
         for p, i in zip(values, indices, strict=True)
     ]
+
+
+def find_labels(labels: Sequence[str], query: str) -> list[tuple[int, str]]:
+    """``(index, label)`` pairs whose label contains ``query``, ignoring case."""
+    needle = query.strip().casefold()
+    if not needle:
+        raise ValueError("the search text is empty")
+    return [(i, label) for i, label in enumerate(labels) if needle in label.casefold()]
+
+
+def resolve_class(labels: Sequence[str], value: str | int) -> int:
+    """A class index from an index or a label name.
+
+    A number is taken as an index. Text must match one label exactly, ignoring
+    case; a text that only partly matches is refused with the candidates, so
+    "cat" never silently becomes "tiger cat".
+    """
+    if isinstance(value, int) or str(value).strip().lstrip("-").isdigit():
+        index = int(value)
+        if not 0 <= index < len(labels):
+            raise ValueError(f"class index {index} is outside 0..{len(labels) - 1}")
+        return index
+    name = str(value).strip().casefold()
+    exact = [i for i, label in enumerate(labels) if label.casefold() == name]
+    if len(exact) == 1:
+        return exact[0]
+    if len(exact) > 1:
+        raise ValueError(f"{value!r} names {len(exact)} classes; give the index instead")
+    close = find_labels(labels, str(value))
+    if not close:
+        raise ValueError(f"no class is called {value!r}")
+    shown = ", ".join(f"{i} {label!r}" for i, label in close[:5])
+    more = f" and {len(close) - 5} more" if len(close) > 5 else ""
+    raise ValueError(f"no class is called exactly {value!r}; close: {shown}{more}")

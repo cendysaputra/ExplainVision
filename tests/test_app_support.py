@@ -132,3 +132,15 @@ def test_notes_text_is_one_readable_line():
     text = notes_text({"grid": [7, 7], "convergence_delta": 0.000915210, "class_specific": False})
     assert text == "grid: 7x7 · convergence delta: 0.000915 · class specific: False"
     assert notes_text({}) == ""
+
+
+def test_chosen_class_keeps_the_pick_unless_a_name_settles_it():
+    from explainvision.app_support import chosen_class
+
+    labels = ["tabby", "tiger cat", "dog"]
+    assert chosen_class(labels, 2, "") == (2, None)
+    assert chosen_class(labels, 2, "  ") == (2, None)
+    assert chosen_class(labels, 2, "Tabby") == (0, None)
+    assert chosen_class(labels, 2, "1") == (1, None)
+    index, message = chosen_class(labels, 2, "cat")
+    assert index == 2 and "tiger cat" in message
