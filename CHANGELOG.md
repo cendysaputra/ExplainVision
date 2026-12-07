@@ -21,3 +21,12 @@ All notable changes to ExplainVision are listed here. The format follows
   or import path, strict and hash-pinned weights), target-layer resolution,
   and top-k prediction.
 - `eval/inspect_checkpoint.py` to compare a weight file with a config.
+- One explainer interface returning an image-sized heatmap and the raw map.
+- Grad-CAM, Grad-CAM++ and Score-CAM through pytorch-grad-cam, Integrated
+  Gradients and saliency through Captum, all differentiating the class logit.
+- Optional LIME, KernelSHAP and GradientSHAP over a fixed grid of regions,
+  off unless a config lists them.
+- A from-scratch Grad-CAM that checks the library on the same tensor.
+- `explain_image`, the one pipeline function the CLI, app and eval share,
+  and a side-by-side comparison figure.
+- `explainvision explain`, `explainvision layers` and `explainvision check`.
