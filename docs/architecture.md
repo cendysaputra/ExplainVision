@@ -37,6 +37,7 @@ This page maps that path onto the modules.
 | `explainvision.metrics.pointing` | The pointing game. |
 | `explainvision.metrics.agreement` | How much two methods agree on one image. |
 | `explainvision.metrics.concentration` | How concentrated one heatmap is. |
+| `explainvision.metrics.robustness` | Max-sensitivity: how far a map moves under small input noise. |
 | `explainvision.metrics.stats` | Bootstrap intervals and paired wins for run summaries. |
 | `explainvision.metrics.runtime` | Wall-clock time per image and method. |
 | `explainvision.evaluation` | Scores every image and summarizes the run. |
