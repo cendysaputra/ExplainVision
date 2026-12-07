@@ -6,7 +6,7 @@
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB)
 ![PyTorch](https://img.shields.io/badge/PyTorch-torchvision-EE4C2C)
 ![Streamlit](https://img.shields.io/badge/demo-Streamlit-FF4B4B)
-![License](https://img.shields.io/badge/license-MIT%20(planned)-666666)
+![License](https://img.shields.io/badge/license-MIT-666666)
 
 ExplainVision is a learning and portfolio project in explainable image classification. You upload a photo, a convolutional network names its top classes, and the app shows where the network was looking. Several explanation methods run on the same image, side by side, so a heatmap is something you can compare.
 
@@ -157,4 +157,4 @@ The work is sequenced in [PLAN.md](PLAN.md#milestones). Checked items there are 
 
 ## License
 
-The intended license is the MIT License. A `LICENSE` file is not part of this commit. It will be added with the first code. Datasets and pretrained weights keep their own licenses, and that file will not relicense them.
+ExplainVision is released under the [MIT License](LICENSE). Datasets and pretrained weights keep their own licenses, and the MIT license does not relicense them.
