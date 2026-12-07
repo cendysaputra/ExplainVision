@@ -158,3 +158,20 @@ def test_a_bad_regions_file_stops_the_run(config_file, tmp_path):
 
     with pytest.raises(RegionsError, match="does not exist"):
         _run(config_file, tmp_path, tmp_path, overrides=Overrides(regions="missing.json"))
+
+
+def test_sensitivity_override_scores_max_sensitivity_and_lands_in_the_config(config_file, tmp_path):
+    run_dir = _run(config_file, tmp_path, tmp_path, overrides=Overrides(sensitivity_images=1))
+    metrics = json.loads((run_dir / "metrics.json").read_text())
+    for method in metrics["methods"].values():
+        assert method["max_sensitivity"]["images"] == 1
+    saved = yaml.safe_load((run_dir / "config.yaml").read_text())
+    assert saved["eval"]["sensitivity_images"] == 1
+
+
+def test_a_negative_sensitivity_override_is_refused(config_file):
+    from explainvision.config import load_config
+    from explainvision.runner import resolve_config
+
+    with pytest.raises(ValueError, match="sensitivity"):
+        resolve_config(load_config(config_file), Overrides(sensitivity_images=-1))
