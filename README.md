@@ -99,7 +99,8 @@ ExplainVision/
 ├── docs/
 │   ├── pipeline.svg              # static pipeline figure
 │   ├── pipeline.png
-│   └── methods.md                # one section per explanation method
+│   ├── methods.md                # one section per explanation method
+│   └── architecture.md           # which module does which step
 ├── configs/                      # cifar10_cnn, resnet50, efficientnet, mobilenet_v3, convnext
 ├── data/                         # CIFAR-10 and local images (gitignored)
 ├── checkpoints/                  # local weight files (gitignored)
@@ -120,7 +121,7 @@ ExplainVision/
 └── tests/
 ```
 
-`src/explainvision/` is the library. `eval/` holds the scripts a person runs. This README may quote a number only when one of those scripts wrote it.
+`src/explainvision/` is the library; [docs/architecture.md](docs/architecture.md) says which module does which step. `eval/` holds the scripts a person runs. This README may quote a number only when one of those scripts wrote it.
 
 ## Getting started
 
