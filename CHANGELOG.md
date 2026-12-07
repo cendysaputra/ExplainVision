@@ -58,3 +58,5 @@ All notable changes to ExplainVision are listed here. The format follows
   same for every class.
 - `docs/methods.md`, one section per method: what it reads, what it costs and
   where it misleads.
+- `--json` and `--save-maps` on `explainvision explain`: a JSON summary of
+  the predictions and each method, and every heatmap and raw map as `.npy`.

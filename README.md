@@ -139,6 +139,7 @@ Explain one image from the command line. The first run downloads the torchvision
 ```bash
 explainvision explain photo.jpg --config configs/resnet50.yaml --out explanation.png
 explainvision explain photo.jpg --config configs/efficientnet.yaml --methods gradcam integrated_gradients
+explainvision explain photo.jpg --json summary.json --save-maps maps/   # top-k and timings as JSON, maps as .npy
 explainvision layers --config configs/resnet50.yaml   # layers a CAM method can read
 ```
 
