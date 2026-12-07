@@ -1,0 +1,79 @@
+import pytest
+
+from explainvision.config import ConfigError, ModelConfig, config_from_dict, load_config
+
+TORCHVISION = {
+    "name": "ResNet-50",
+    "family": "torchvision",
+    "constructor": "resnet50",
+    "weights": "ResNet50_Weights.IMAGENET1K_V2",
+    "target_layer": "layer4",
+}
+
+
+def test_torchvision_model_config_reads():
+    cfg = ModelConfig.from_dict(TORCHVISION)
+    assert cfg.constructor == "resnet50"
+    assert cfg.score == "logit"
+    assert cfg.randomization_stages == []
+
+
+def test_score_must_be_the_logit():
+    with pytest.raises(ConfigError, match="logit"):
+        ModelConfig.from_dict({**TORCHVISION, "score": "softmax"})
+
+
+def test_unknown_family_is_rejected():
+    with pytest.raises(ConfigError, match="family"):
+        ModelConfig.from_dict({**TORCHVISION, "family": "vit"})
+
+
+def test_unknown_field_is_rejected():
+    with pytest.raises(ConfigError, match="unknown field"):
+        ModelConfig.from_dict({**TORCHVISION, "targetlayer": "layer4"})
+
+
+def test_torchvision_needs_weights():
+    data = dict(TORCHVISION)
+    del data["weights"]
+    with pytest.raises(ConfigError, match="model.weights"):
+        ModelConfig.from_dict(data)
+
+
+def test_cifar_needs_ten_labels():
+    data = {
+        "name": "cnn",
+        "family": "cifar10_cnn",
+        "target_layer": "features.3",
+        "architecture": {"blocks": []},
+        "preprocess": {"size": 32},
+        "labels": ["a", "b"],
+    }
+    with pytest.raises(ConfigError, match="10 CIFAR-10"):
+        ModelConfig.from_dict(data)
+
+
+def test_config_from_dict_rejects_unknown_sections():
+    with pytest.raises(ConfigError, match="unknown field"):
+        config_from_dict({"model": TORCHVISION, "modle": {}})
+
+
+def test_load_config_reports_missing_file(tmp_path):
+    with pytest.raises(ConfigError, match="not found"):
+        load_config(tmp_path / "missing.yaml")
+
+
+def test_load_config_round_trip(tmp_path):
+    path = tmp_path / "cfg.yaml"
+    path.write_text(
+        "model:\n"
+        "  name: ResNet-50\n"
+        "  family: torchvision\n"
+        "  constructor: resnet50\n"
+        "  weights: ResNet50_Weights.IMAGENET1K_V2\n"
+        "  target_layer: layer4\n",
+        encoding="utf-8",
+    )
+    cfg = load_config(path)
+    assert cfg.source == str(path)
+    assert cfg.to_dict()["model"]["target_layer"] == "layer4"

@@ -1,0 +1,142 @@
+"""Typed configuration for models, explanation methods and evaluation runs.
+
+A config file is YAML with up to three sections::
+
+    model:     # which network, which weights, which target layer
+    explain:   # which methods, and the knobs that change their maps
+    eval:      # how an evaluation run scores the maps
+
+Every value that changes a heatmap or a metric lives here, so a run can
+store the resolved config next to its metrics and be repeated.
+"""
+
+from __future__ import annotations
+
+from dataclasses import asdict, dataclass, field
+from pathlib import Path
+from typing import Any
+
+import yaml
+
+MODEL_FAMILIES = ("torchvision", "cifar10_cnn")
+
+
+class ConfigError(ValueError):
+    """A config file is missing a field or holds a value the code cannot use."""
+
+
+def _require(mapping: dict[str, Any], key: str, where: str) -> Any:
+    if key not in mapping or mapping[key] is None:
+        raise ConfigError(f"{where}.{key} is required")
+    return mapping[key]
+
+
+def _reject_unknown(mapping: dict[str, Any], allowed: set[str], where: str) -> None:
+    unknown = sorted(set(mapping) - allowed)
+    if unknown:
+        raise ConfigError(f"{where} has unknown field(s): {', '.join(unknown)}")
+
+
+@dataclass(frozen=True)
+class ModelConfig:
+    """Which network to load and how to read it.
+
+    ``family`` is ``torchvision`` for an ImageNet-pretrained torchvision CNN,
+    or ``cifar10_cnn`` for the VisionClassify CIFAR-10 CNN.
+    """
+
+    name: str
+    family: str
+    target_layer: str
+    score: str = "logit"
+    # torchvision family
+    constructor: str | None = None
+    weights: str | None = None
+    # cifar10_cnn family
+    architecture: dict[str, Any] | None = None
+    module: str | None = None
+    checkpoint: str | None = None
+    checkpoint_sha256: str | None = None
+    source_repo: str | None = None
+    source_commit: str | None = None
+    preprocess: dict[str, Any] | None = None
+    labels: list[str] | None = None
+    # parameter-randomization cascade, top of the network first
+    randomization_stages: list[str] = field(default_factory=list)
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> ModelConfig:
+        where = "model"
+        if not isinstance(data, dict):
+            raise ConfigError(f"{where} must be a mapping")
+        _reject_unknown(data, set(cls.__dataclass_fields__), where)
+        name = _require(data, "name", where)
+        family = _require(data, "family", where)
+        if family not in MODEL_FAMILIES:
+            raise ConfigError(f"{where}.family must be one of {', '.join(MODEL_FAMILIES)}")
+        target_layer = _require(data, "target_layer", where)
+        score = data.get("score", "logit")
+        if score != "logit":
+            raise ConfigError(
+                f"{where}.score must be 'logit': softmax gradients shrink on confident "
+                "predictions, so explanations differentiate the class logit"
+            )
+        if family == "torchvision":
+            _require(data, "constructor", where)
+            _require(data, "weights", where)
+        if family == "cifar10_cnn":
+            if not data.get("architecture") and not data.get("module"):
+                raise ConfigError(f"{where} needs an architecture spec or a module import path")
+            _require(data, "preprocess", where)
+            labels = _require(data, "labels", where)
+            if len(labels) != 10:
+                raise ConfigError(f"{where}.labels must list the 10 CIFAR-10 classes")
+        stages = data.get("randomization_stages") or []
+        return cls(
+            name=str(name),
+            family=str(family),
+            target_layer=str(target_layer),
+            score=score,
+            constructor=data.get("constructor"),
+            weights=data.get("weights"),
+            architecture=data.get("architecture"),
+            module=data.get("module"),
+            checkpoint=data.get("checkpoint"),
+            checkpoint_sha256=data.get("checkpoint_sha256"),
+            source_repo=data.get("source_repo"),
+            source_commit=data.get("source_commit"),
+            preprocess=data.get("preprocess"),
+            labels=list(data["labels"]) if data.get("labels") else None,
+            randomization_stages=[str(s) for s in stages],
+        )
+
+
+@dataclass(frozen=True)
+class Config:
+    """A whole config file."""
+
+    model: ModelConfig
+    source: str | None = None
+
+    def to_dict(self) -> dict[str, Any]:
+        data = asdict(self)
+        data.pop("source", None)
+        return data
+
+
+def config_from_dict(data: dict[str, Any], source: str | None = None) -> Config:
+    if not isinstance(data, dict):
+        raise ConfigError("a config file must hold a mapping at the top level")
+    _reject_unknown(data, {"model"}, "config")
+    model = ModelConfig.from_dict(_require(data, "model", "config"))
+    return Config(model=model, source=source)
+
+
+def load_config(path: str | Path) -> Config:
+    """Read and validate a YAML config file."""
+    path = Path(path)
+    if not path.is_file():
+        raise ConfigError(f"config file not found: {path}")
+    with path.open("r", encoding="utf-8") as handle:
+        data = yaml.safe_load(handle)
+    return config_from_dict(data, source=str(path))
