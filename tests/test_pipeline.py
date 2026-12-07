@@ -44,3 +44,17 @@ def test_one_failing_method_does_not_hide_the_others():
 
 def test_k_is_capped_by_the_label_set():
     assert len(explain_image(tiny_loaded(), _image(), cfg=FAST, k=10).predictions) == 3
+
+
+def test_to_dict_is_json_ready_and_leaves_the_maps_out():
+    import json
+
+    report = explain_image(tiny_loaded(), _image(), cfg=FAST, k=2)
+    summary = json.loads(json.dumps(report.to_dict()))
+    assert summary["class_index"] == report.class_index
+    assert len(summary["predictions"]) == 2
+    assert set(summary["methods"]) == set(FAST.methods)
+    for entry in summary["methods"].values():
+        assert len(entry["grid"]) == 2
+        assert "heatmap" not in entry
+    assert summary["errors"] == {}
