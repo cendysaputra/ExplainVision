@@ -3,6 +3,7 @@
 explainvision explain photo.jpg --config configs/resnet50.yaml --out cmp.png
 explainvision explain photo.jpg --json summary.json --save-maps maps/
 explainvision batch my_photos/ --config configs/resnet50.yaml --out-dir explanations/
+explainvision methods --config configs/resnet50.yaml
 explainvision layers --config configs/resnet50.yaml
 explainvision check
 explainvision app
@@ -59,6 +60,9 @@ def build_parser() -> argparse.ArgumentParser:
     batch.add_argument(
         "--device", default="cpu", choices=DEVICE_CHOICES, help="where the model runs"
     )
+
+    methods = sub.add_parser("methods", help="list the explanation methods")
+    methods.add_argument("--config", type=Path, help="mark the methods this config turns on")
 
     layers = sub.add_parser("layers", help="list the layers a CAM method can read")
     layers.add_argument("--config", type=Path, default=Path("configs/resnet50.yaml"))
@@ -191,6 +195,25 @@ def _cmd_batch(args: argparse.Namespace) -> int:
     return 1 if result.failed and not result.explained else 0
 
 
+def _cmd_methods(args: argparse.Namespace) -> int:
+    from explainvision.config import CORE_METHODS
+    from explainvision.explainers import LABELS, build_explainer, is_extra_cam, is_optional
+
+    enabled = set(load_config(args.config).explain.methods) if args.config else set(CORE_METHODS)
+    print(f"{'name':22s} {'method':22s} {'kind':12s} {'layer':6s} group")
+    for name in ALL_METHODS:
+        explainer = build_explainer(name)
+        group = "optional" if is_optional(name) else "extra CAM" if is_extra_cam(name) else "core"
+        mark = "*" if name in enabled else " "
+        layer = "yes" if explainer.uses_layer else "no"
+        print(
+            f"{mark}{name:21s} {LABELS.get(name, name):22s} {explainer.kind:12s} {layer:6s} {group}"
+        )
+    source = args.config or "the defaults"
+    print(f"* on in {source}; see docs/methods.md for what each one reads and costs")
+    return 0
+
+
 def _cmd_layers(args: argparse.Namespace) -> int:
     import torch
 
@@ -223,6 +246,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             return _cmd_explain(args)
         if args.command == "batch":
             return _cmd_batch(args)
+        if args.command == "methods":
+            return _cmd_methods(args)
         if args.command == "layers":
             return _cmd_layers(args)
         if args.command == "check":

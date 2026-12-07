@@ -158,3 +158,15 @@ def test_batch_on_an_empty_folder_exits_2(tmp_path, configs_dir, capsys):
     assert code == 2
     assert "no PNG" in capsys.readouterr().err
     assert not (tmp_path / "out").exists()
+
+
+def test_methods_lists_every_method_and_marks_the_enabled_ones(configs_dir, capsys):
+    from explainvision.config import ALL_METHODS
+
+    assert main(["methods", "--config", str(configs_dir / "resnet50.yaml")]) == 0
+    lines = capsys.readouterr().out.splitlines()
+    rows = {line[1:].split()[0]: line for line in lines[1:-1]}
+    assert set(rows) == set(ALL_METHODS)
+    assert rows["gradcam"].startswith("*") and "cam" in rows["gradcam"]
+    assert rows["lime"].startswith(" ") and "optional" in rows["lime"]
+    assert "extra CAM" in rows["eigencam"]
