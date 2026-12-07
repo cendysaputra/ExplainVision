@@ -75,3 +75,6 @@ All notable changes to ExplainVision are listed here. The format follows
 - Method agreement in every evaluation run: per pair of methods, the mean
   Spearman correlation and the mean IoU of the top 10% of pixels, with a
   matrix figure. It describes the maps and is not scored as correctness.
+- The page shows each method's notes (grid, baseline, convergence delta and
+  the like) under its maps, and a table of how much the methods agree for the
+  uploaded image; `explainvision explain` prints the same agreement.
