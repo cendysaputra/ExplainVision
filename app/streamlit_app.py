@@ -24,6 +24,7 @@ from PIL import Image  # noqa: E402
 from explainvision.app_support import (  # noqa: E402
     ModelState,
     agreement_rows,
+    chosen_class,
     discover_configs,
     figure_png,
     footer_text,
@@ -277,12 +278,19 @@ def main() -> None:
                 picked = st.selectbox("Class to explain", list(choices), index=0) or next(
                     iter(choices)
                 )
+                typed = st.text_input(
+                    "Or type any class by name or index",
+                    help="an exact label such as 'tabby', or its index",
+                )
+                class_index, problem = chosen_class(loaded.labels, choices[picked], typed)
+                if problem:
+                    st.warning(f"{problem}. Explaining the class picked above instead.")
                 with st.spinner("Computing heatmaps..."):
                     report = explain_image(
                         loaded,
                         image,
                         explainers=explainers,
-                        class_index=choices[picked],
+                        class_index=class_index,
                         layer=layer,
                         k=k,
                     )
