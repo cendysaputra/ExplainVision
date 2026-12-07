@@ -100,7 +100,8 @@ ExplainVision/
 │   ├── pipeline.svg              # static pipeline figure
 │   ├── pipeline.png
 │   ├── methods.md                # one section per explanation method
-│   └── architecture.md           # which module does which step
+│   ├── architecture.md           # which module does which step
+│   └── app.md                    # what each part of the Streamlit page does
 ├── configs/                      # cifar10_cnn, resnet50, efficientnet, mobilenet_v3, convnext
 ├── data/                         # CIFAR-10 and local images (gitignored)
 ├── checkpoints/                  # local weight files (gitignored)
@@ -150,7 +151,7 @@ explainvision methods                 # every method, its kind, and which are on
 explainvision layers --config configs/resnet50.yaml   # layers a CAM method can read
 ```
 
-Open the demo page:
+Open the demo page. [docs/app.md](docs/app.md) walks through each control.
 
 ```bash
 explainvision app                  # or: streamlit run app/streamlit_app.py
