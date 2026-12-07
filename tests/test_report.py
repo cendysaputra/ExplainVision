@@ -1,0 +1,49 @@
+import json
+
+import pytest
+
+from explainvision.report import NotReportableError, load_metrics, results_table
+
+
+def _metrics(reportable=True):
+    method = {
+        "predicted_class": {"deletion_auc_mean": 0.21234, "insertion_auc_mean": 0.6},
+        "randomization": {
+            "per_stage": [
+                {"stage": "fc", "spearman_mean": 0.9},
+                {"stage": "layer1", "spearman_mean": 0.05},
+            ]
+        },
+        "runtime": {"median_seconds": 0.0412, "device": "cpu: x86_64"},
+    }
+    return {
+        "run_id": "r1",
+        "reportable": reportable,
+        "not_reportable_because": [] if reportable else ["the git tree had uncommitted changes"],
+        "model": {"name": "ResNet-50", "checkpoint_id": "W", "target_layer": "layer4"},
+        "image_ids": ["a", "b"],
+        "methods": {"gradcam": method, "saliency": method | {"randomization": {}}},
+    }
+
+
+def test_table_has_a_row_per_method_with_values_from_the_json():
+    table = results_table(_metrics(), "eval/runs/r1")
+    assert "[r1](eval/runs/r1)" in table
+    assert "| Grad-CAM | 0.212 | 0.600 | 0.05 | 0.04 |" in table
+    assert "| Saliency | 0.212 | 0.600 | n/a | 0.04 |" in table
+    assert "cpu: x86_64" in table
+    assert "DRAFT" not in table
+
+
+def test_unreportable_runs_are_refused_unless_drafted():
+    with pytest.raises(NotReportableError, match="uncommitted"):
+        results_table(_metrics(False), "x")
+    draft = results_table(_metrics(False), "x", allow_draft=True)
+    assert draft.startswith("**DRAFT")
+
+
+def test_load_metrics_reads_a_run_directory(tmp_path):
+    (tmp_path / "metrics.json").write_text(json.dumps({"run_id": "r"}))
+    assert load_metrics(tmp_path)["run_id"] == "r"
+    with pytest.raises(FileNotFoundError):
+        load_metrics(tmp_path / "nope")
