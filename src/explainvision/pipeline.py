@@ -1,0 +1,76 @@
+"""The whole pipeline in docs/pipeline.svg, for one image.
+
+input image -> preprocess -> CNN -> top-k; target layer -> method -> heatmap
+-> overlay. The CLI, the Streamlit app and the evaluation scripts all call
+:func:`explain_image`, so they cannot drift apart.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+
+import numpy as np
+import torch
+from PIL import Image
+
+from explainvision.config import ExplainConfig
+from explainvision.explainers import Explainer, Explanation, build_explainers
+from explainvision.models.base import LoadedModel
+from explainvision.predict import Prediction, top_k
+
+
+@dataclass
+class ImageReport:
+    """Everything the page or a run needs about one explained image."""
+
+    predictions: list[Prediction]
+    #: The tensor the network scored, rendered back to an image.
+    model_input: np.ndarray
+    batch: torch.Tensor
+    class_index: int
+    class_label: str
+    layer: str
+    explanations: dict[str, Explanation] = field(default_factory=dict)
+    #: Methods that raised, with the message, so one failure does not hide the rest.
+    errors: dict[str, str] = field(default_factory=dict)
+
+
+def explain_image(
+    loaded: LoadedModel,
+    image: Image.Image,
+    *,
+    explainers: Mapping[str, Explainer] | None = None,
+    cfg: ExplainConfig | None = None,
+    class_index: int | None = None,
+    layer: str | None = None,
+    k: int = 5,
+) -> ImageReport:
+    """Score ``image`` and explain one class with every requested method.
+
+    ``class_index`` defaults to the top prediction and ``layer`` to the
+    model config's target layer.
+    """
+    if explainers is None:
+        explainers = build_explainers(cfg or ExplainConfig())
+    batch = loaded.preprocessor(image)
+    predictions = top_k(loaded, batch, k=min(k, loaded.num_classes))
+    if class_index is None:
+        class_index = predictions[0].index
+    if not 0 <= class_index < loaded.num_classes:
+        raise ValueError(f"class index {class_index} is outside 0..{loaded.num_classes - 1}")
+    layer = layer or loaded.config.target_layer
+    report = ImageReport(
+        predictions=predictions,
+        model_input=loaded.preprocessor.to_display(batch),
+        batch=batch,
+        class_index=class_index,
+        class_label=loaded.labels[class_index],
+        layer=layer,
+    )
+    for name, explainer in explainers.items():
+        try:
+            report.explanations[name] = explainer.explain(loaded.model, batch, class_index, layer)
+        except Exception as exc:  # noqa: BLE001 - shown to the user per method
+            report.errors[name] = f"{type(exc).__name__}: {exc}"
+    return report

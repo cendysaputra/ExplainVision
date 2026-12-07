@@ -277,13 +277,13 @@ Checked tasks are done in this repository. A later phase starts when the previou
 
 ### Phase 2 — Explainers
 
-- [ ] Define one interface: image tensor, model, class index, optional layer, returns an image-sized heatmap and the raw map.
-- [ ] Grad-CAM, Grad-CAM++, and Score-CAM through pytorch-grad-cam, reading the configured target layer.
-- [ ] Integrated Gradients and saliency through Captum, differentiating the logit.
-- [ ] Record the baseline and the integration step count in the config.
-- [ ] Optional LIME and one named Captum SHAP variant, off unless enabled.
-- [ ] A test on a tiny convolutional network: a bright square on one side of a blank image, Grad-CAM mass on that side.
-- [ ] A test that a CAM method refuses a layer with no spatial grid.
+- [x] Define one interface: image tensor, model, class index, optional layer, returns an image-sized heatmap and the raw map.
+- [x] Grad-CAM, Grad-CAM++, and Score-CAM through pytorch-grad-cam, reading the configured target layer.
+- [x] Integrated Gradients and saliency through Captum, differentiating the logit.
+- [x] Record the baseline and the integration step count in the config.
+- [x] Optional LIME and one named Captum SHAP variant, off unless enabled.
+- [x] A test on a tiny convolutional network: a bright square on one side of a blank image, Grad-CAM mass on that side.
+- [x] A test that a CAM method refuses a layer with no spatial grid.
 
 ### Phase 3 — Evaluation and the failure gallery
 

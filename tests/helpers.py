@@ -57,3 +57,40 @@ def tiny_loaded(seed: int = 0):
         config=cfg,
         checkpoint_id="tiny",
     )
+
+
+class BrightnessCNN(nn.Module):
+    """A hand-set network whose class 0 logit grows with image brightness.
+
+    The conv averages the three channels, so its feature map is bright where
+    the image is bright; class 0 has positive weight on that channel and
+    class 1 negative. Grad-CAM for class 0 must therefore land on bright
+    regions.
+    """
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.features = nn.Sequential(nn.Conv2d(3, 2, kernel_size=3, padding=1), nn.ReLU())
+        self.pool = nn.AdaptiveAvgPool2d(1)
+        self.fc = nn.Linear(2, 2)
+        with torch.no_grad():
+            self.features[0].weight.zero_()
+            self.features[0].weight[0, :, 1, 1] = 1.0 / 3.0
+            self.features[0].weight[1, :, :, :] = 0.01
+            self.features[0].bias.zero_()
+            self.fc.weight.copy_(torch.tensor([[4.0, 0.0], [-4.0, 0.0]]))
+            self.fc.bias.zero_()
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        return self.fc(torch.flatten(self.pool(self.features(x)), 1))
+
+
+def bright_square_batch(size: int = 32, side: str = "left") -> torch.Tensor:
+    """A black image with a white square on one side."""
+    batch = torch.zeros(1, 3, size, size)
+    lo, hi = size // 8, size // 8 + size // 4
+    if side == "left":
+        batch[:, :, size // 2 - size // 8 : size // 2 + size // 8, lo:hi] = 1.0
+    else:
+        batch[:, :, size // 2 - size // 8 : size // 2 + size // 8, size - hi : size - lo] = 1.0
+    return batch
