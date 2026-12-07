@@ -37,3 +37,18 @@ def test_run_explanations_reports_a_missing_dataset_as_an_error(tmp_path, config
     )
     assert code == 2
     assert "download_cifar10" in capsys.readouterr().err
+
+
+def test_failure_manifest_refuses_a_model_without_ten_labels(configs_dir, capsys):
+    module = _load("build_failure_manifest")
+    assert module.main(["--config", str(configs_dir / "resnet50.yaml")]) == 2
+    assert "10 labels" in capsys.readouterr().err
+
+
+def test_failure_manifest_reports_a_missing_dataset(configs_dir, tmp_path, capsys):
+    module = _load("build_failure_manifest")
+    code = module.main(
+        ["--config", str(configs_dir / "cifar10_cnn.yaml"), "--data-root", str(tmp_path)]
+    )
+    assert code == 2
+    assert "download_cifar10" in capsys.readouterr().err
