@@ -90,3 +90,18 @@ def test_agreement_table_lists_each_pair():
     assert "| Grad-CAM / Saliency | 0.12 | n/a | 4 |" in table
     assert "top 10%" in table
     assert agreement_table({}) == ""
+
+
+def test_intervals_are_shown_next_to_the_means_when_recorded():
+    metrics = _metrics()
+    metrics["methods"]["gradcam"] = metrics["methods"]["gradcam"] | {
+        "predicted_class": {
+            "deletion_auc_mean": 0.2,
+            "insertion_auc_mean": 0.6,
+            "deletion_auc_ci95": [0.15, 0.25],
+            "insertion_auc_ci95": [0.55, 0.65],
+        }
+    }
+    table = results_table(metrics, "eval/runs/r1")
+    assert "| Grad-CAM | 0.200 [0.150, 0.250] | 0.600 [0.550, 0.650] |" in table
+    assert "bootstrap interval" in table

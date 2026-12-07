@@ -14,6 +14,9 @@ from typing import Any
 
 from explainvision.explainers import LABELS
 
+DEL_CI = "deletion_auc_ci95"
+INS_CI = "insertion_auc_ci95"
+
 
 class NotReportableError(ValueError):
     """The run's own metrics say it may not be quoted."""
@@ -29,6 +32,12 @@ def load_metrics(run_dir: str | Path) -> dict[str, Any]:
 
 def _fmt(value: float | None, digits: int = 3) -> str:
     return "n/a" if value is None else f"{value:.{digits}f}"
+
+
+def _with_interval(mean: float | None, interval: list[float] | None) -> str:
+    if mean is None or not interval:
+        return _fmt(mean)
+    return f"{mean:.3f} [{interval[0]:.3f}, {interval[1]:.3f}]"
 
 
 def _last_stage(randomization: dict[str, Any]) -> tuple[str | None, float | None]:
@@ -67,8 +76,10 @@ def results_table(metrics: dict[str, Any], run_link: str, *, allow_draft: bool =
         stage_name, rho = _last_stage(data.get("randomization", {}))
         runtime = data.get("runtime", {})
         row = (
-            f"| {LABELS.get(name, name)} | {_fmt(curves.get('deletion_auc_mean'))} "
-            f"| {_fmt(curves.get('insertion_auc_mean'))} | {_fmt(rho, 2)} "
+            f"| {LABELS.get(name, name)} "
+            f"| {_with_interval(curves.get('deletion_auc_mean'), curves.get(DEL_CI))} "
+            f"| {_with_interval(curves.get('insertion_auc_mean'), curves.get(INS_CI))} "
+            f"| {_fmt(rho, 2)} "
             f"| {_fmt(runtime.get('median_seconds'), 2)} |"
         )
         if pointing:
@@ -80,7 +91,8 @@ def results_table(metrics: dict[str, Any], run_link: str, *, allow_draft: bool =
     device = first.get("runtime", {}).get("device", "n/a")
     lines.append("")
     lines.append(
-        "AUCs are means over the images for the predicted class. The Spearman column is the "
+        "AUCs are means over the images for the predicted class, with a 95% bootstrap interval "
+        "where the run recorded one. The Spearman column is the "
         f"rank correlation between the trained map and the map after the last cascade stage"
         f"{f' (`{stage_name}`)' if stage_name else ''}; a value near zero means the map changed "
         f"with the weights. Runtime is on {device}."
