@@ -53,9 +53,21 @@ def git_is_clean(cwd: str | Path = ".") -> bool:
     return status == ""
 
 
-def device_description() -> str:
+def device_description(device: object | None = None) -> str:
+    """A readable name for ``device`` (a ``torch.device`` or its string).
+
+    With no argument it describes the device ``auto`` would pick.
+    """
     import torch
 
-    if torch.cuda.is_available():
-        return f"cuda: {torch.cuda.get_device_name(0)}"
+    if device is None:
+        from explainvision.utils.device import resolve_device
+
+        device = resolve_device("auto")
+    kind = torch.device(device).type  # type: ignore[call-overload]
+    if kind == "cuda":
+        index = torch.device(device).index or 0  # type: ignore[call-overload]
+        return f"cuda: {torch.cuda.get_device_name(index)}"
+    if kind == "mps":
+        return f"mps: {platform.machine()}"
     return f"cpu: {platform.processor() or platform.machine()}"
