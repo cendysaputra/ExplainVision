@@ -32,3 +32,28 @@ def tiny_model(seed: int = 0) -> TinyCNN:
 def tiny_batch(seed: int = 0, size: int = 16) -> torch.Tensor:
     generator = torch.Generator().manual_seed(seed)
     return torch.randn(1, 3, size, size, generator=generator)
+
+
+def tiny_loaded(seed: int = 0):
+    """A :class:`LoadedModel` around :class:`TinyCNN`, with three labels."""
+    from explainvision.config import ModelConfig
+    from explainvision.models.base import LoadedModel
+    from explainvision.utils.preprocess import from_config
+
+    cfg = ModelConfig.from_dict(
+        {
+            "name": "tiny",
+            "family": "torchvision",
+            "constructor": "resnet18",
+            "weights": "ResNet18_Weights.IMAGENET1K_V1",
+            "target_layer": "features.3",
+            "randomization_stages": ["fc", "features.2", "features.0"],
+        }
+    )
+    return LoadedModel(
+        model=tiny_model(seed),
+        preprocessor=from_config({"size": 16, "mean": [0.5] * 3, "std": [0.5] * 3}),
+        labels=["cat", "dog", "bird"],
+        config=cfg,
+        checkpoint_id="tiny",
+    )
