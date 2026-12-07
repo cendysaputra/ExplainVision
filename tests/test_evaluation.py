@@ -103,3 +103,19 @@ def test_regions_turn_on_the_pointing_game():
         assert pointing["hits"] == 2 and pointing["misses"] == 0
         assert pointing["images_without_region"] == 1
         assert pointing["score"] == 1.0
+
+
+def test_summary_describes_how_much_the_methods_agree():
+    loaded = tiny_loaded()
+    cfg = _config(loaded, methods=("saliency", "gradcam", "gradcampp"))
+    result = run_evaluation(loaded, build_explainers(cfg.explain), _images(), cfg)
+    agreement = summarize(result, cfg)["method_agreement"]
+    assert agreement["top_fraction"] == 0.1
+    assert [row["methods"] for row in agreement["pairs"]] == [
+        ["saliency", "gradcam"],
+        ["saliency", "gradcampp"],
+        ["gradcam", "gradcampp"],
+    ]
+    for row in agreement["pairs"]:
+        assert row["images"] == 3
+        assert 0.0 <= row["top_iou_mean"] <= 1.0
