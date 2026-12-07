@@ -2,7 +2,8 @@
 
 **See why an image classifier made its prediction.**
 
-![Status](https://img.shields.io/badge/status-plan%20%2F%20WIP-8a8f98)
+![Status](https://img.shields.io/badge/status-working%2C%20no%20results%20yet-2f7d4a)
+[![CI](https://github.com/cendysaputra/ExplainVision/actions/workflows/ci.yml/badge.svg)](https://github.com/cendysaputra/ExplainVision/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB)
 ![PyTorch](https://img.shields.io/badge/PyTorch-torchvision-EE4C2C)
 ![Streamlit](https://img.shields.io/badge/demo-Streamlit-FF4B4B)
@@ -12,7 +13,7 @@ ExplainVision is a learning and portfolio project in explainable image classific
 
 It is the follow-up to [VisionClassify](https://github.com/cendysaputra/VisionClassify), which classifies CIFAR-10 images with a CNN. It sits beside [AudioScope](https://github.com/cendysaputra/AudioScope) (spectrogram classification with Grad-CAM), [VecScope](https://github.com/cendysaputra/VecScope) (an embedding explorer), and [DetectIt](https://github.com/cendysaputra/DetectIt) (object detection), all under [github.com/cendysaputra](https://github.com/cendysaputra).
 
-This commit is the plan and the pipeline figure. No model has been run here, and the [Results](#results) section will stay free of scores until the rules in [PLAN.md](PLAN.md) are met.
+The code in this repository runs: the explainers, the evaluation harness and the demo page are tested on Linux, Windows and macOS. No evaluation run has been committed yet, so the [Results](#results) section stays free of scores until the rules in [PLAN.md](PLAN.md) are met.
 
 ## Overview
 
@@ -23,11 +24,11 @@ A classifier returns a class and a confidence. That pair does not say which pixe
 - For a chosen class, it builds a heatmap with more than one method.
 - Each heatmap is shown beside the others and overlaid on the image.
 
-The methods planned for the first version are Grad-CAM, Grad-CAM++, Score-CAM, Integrated Gradients, and saliency maps. LIME and SHAP come after those, because they are slower and answer a slightly different question: a local surrogate, or a game-theoretic attribution, rather than a class activation map.
+The core methods are Grad-CAM, Grad-CAM++, Score-CAM, Integrated Gradients, and saliency maps. LIME, KernelSHAP and GradientSHAP are available but off by default, because they are slower and answer a slightly different question: a local surrogate, or a game-theoretic attribution, rather than a class activation map.
 
 Two model families are in scope. The first is the CIFAR-10 CNN from VisionClassify, so the explanations start on a small model from the same series of projects. The second is an ImageNet-pretrained torchvision network, such as ResNet-50 or EfficientNet, so the same methods can be shown on higher-resolution photographs. The second family is there for the explanation, and this repository does not claim a new ImageNet accuracy.
 
-A model-failure gallery will show heatmaps on images the classifier got wrong. The set comes from an evaluation manifest, so the gallery is a sample of the model's mistakes rather than a hand-picked set of flattering cases.
+A model-failure gallery shows heatmaps on images the classifier got wrong. The set comes from an evaluation manifest, so the gallery is a sample of the model's mistakes rather than a hand-picked set of flattering cases.
 
 ## How it works
 
@@ -40,7 +41,7 @@ Blue boxes are the classification path. Tan boxes are the explanation path. The 
 3. **CNN classifier.** A forward pass through the selected network.
 4. **Prediction (top-k).** The top classes and their confidences, from the label set that belongs to the loaded model.
 5. **CNN target-layer activations + gradients.** For the class being explained, the explanation reads the spatial activations of a chosen convolutional layer and the gradients of the class score at that layer. Integrated Gradients and saliency attribute the input pixels instead, and they still leave the CNN along this branch. The method decides what it reads.
-6. **Explanation method.** Grad-CAM, Grad-CAM++, Score-CAM, Integrated Gradients, saliency, and, later, LIME or SHAP.
+6. **Explanation method.** Grad-CAM, Grad-CAM++, Score-CAM, Integrated Gradients, saliency, and, when turned on, LIME or SHAP.
 7. **Heatmap.** One single-channel map, upsampled to the image.
 8. **Overlay on image.** The heatmap drawn on the original image, next to the other methods.
 
@@ -50,14 +51,16 @@ Feature maps, gradients, the target layer, class activation maps, and the compar
 
 - Upload an image and run a CNN forward pass.
 - Show the top-k predicted classes with confidences.
+- Show the raw map at its native grid beside the upsampled overlay, so a 7x7 Grad-CAM does not pass for a segmentation.
 - Build heatmaps with Grad-CAM, Grad-CAM++, Score-CAM, Integrated Gradients, and saliency maps.
-- Add LIME and a SHAP variant once the core methods are in place.
+- Turn on LIME, KernelSHAP or GradientSHAP over a fixed grid of regions when the slower surrogates are wanted.
 - Overlay each heatmap on the image and compare the methods side by side.
 - Switch model: the VisionClassify CIFAR-10 CNN, or an ImageNet-pretrained torchvision model (ResNet-50 and EfficientNet to start).
 - Choose the class to explain: the top prediction, another class in the top-k, or the true label when the image comes from a labeled set.
-- Choose the target layer, with a documented default for each architecture.
+- Choose the target layer, with a documented default for each architecture. A CAM method pointed at a layer with no spatial grid stops with a message that names the layer.
 - A model-failure gallery of heatmaps on misclassified images, taken from an `eval/` manifest.
-- A Streamlit demo that calls the same preprocessing and explainer code as the evaluation scripts.
+- A Streamlit demo that calls the same preprocessing and explainer code as the evaluation scripts, and a command-line `explainvision explain` that does too.
+- An evaluation harness for deletion and insertion AUC, the randomization sanity check, and runtime, which marks a run reportable only when it meets the rules in PLAN.md.
 
 ## Models and datasets
 
@@ -67,7 +70,7 @@ Feature maps, gradients, the target layer, class activation maps, and the compar
 | torchvision ResNet-50 | A residual network with ImageNet weights, for higher-resolution photos. | [ImageNet](https://www.image-net.org) (Russakovsky et al., 2015) |
 | torchvision EfficientNet | A second pretrained architecture, so a heatmap is not an artifact of one backbone. | [ImageNet](https://www.image-net.org) |
 
-The CIFAR-10 model is the CNN from VisionClassify, pinned by the commit and the weight file that define it. A later checkpoint in that repository, if it is a different architecture, is a different system and is not loaded in its place. ImageNet weights come from torchvision's published checkpoints. This repository does not redistribute CIFAR-10, ImageNet, or those weight files. Download scripts will place datasets in `data/`, which will be gitignored.
+The CIFAR-10 model is the CNN from VisionClassify, pinned by the commit and the weight file that define it. A later checkpoint in that repository, if it is a different architecture, is a different system and is not loaded in its place. ImageNet weights come from torchvision's published checkpoints. This repository does not redistribute CIFAR-10, ImageNet, or those weight files. `eval/download_cifar10.py` places CIFAR-10 in `data/`, which is gitignored.
 
 No accuracy is listed above. A figure for any of these checkpoints will be quoted in this file only after a script in `eval/` measures the checkpoint this repository actually loads, and writes a metrics file. How that rule works, including the external accuracy reported for the VisionClassify CNN, is in [PLAN.md](PLAN.md#models-and-datasets).
 
@@ -83,29 +86,34 @@ No accuracy is listed above. A figure for any of these checkpoints will be quote
 | Figures | [matplotlib](https://matplotlib.org/) |
 | Demo | [Streamlit](https://streamlit.io/) |
 
-Versions will be pinned when the package skeleton is added. Every evaluation run will record the versions it actually imported.
+Supported version ranges are in `pyproject.toml`. Every evaluation run records the versions it actually imported in `environment.txt`.
 
 ## Project structure
-
-This is the layout the code will follow. Aside from `docs/`, these directories are not in the repository yet.
 
 ```text
 ExplainVision/
 ├── README.md
-├── PLAN.md
+├── PLAN.md                       # design, evaluation rules, milestones
+├── CHANGELOG.md
 ├── docs/
 │   ├── pipeline.svg              # static pipeline figure
 │   └── pipeline.png
+├── configs/                      # resnet50.yaml, efficientnet.yaml, cifar10_cnn.yaml
 ├── data/                         # CIFAR-10 and local images (gitignored)
-├── notebooks/                    # exploration; not a source of README numbers
+├── checkpoints/                  # local weight files (gitignored)
 ├── src/explainvision/
-│   ├── models/                   # VisionClassify CNN and torchvision wrappers
+│   ├── models/                   # torchvision wrappers, the CIFAR-10 CNN loader, layers
 │   ├── explainers/               # Grad-CAM family, Captum, optional LIME/SHAP
-│   ├── metrics/                  # deletion, insertion, sanity check, pointing game
-│   └── utils/                    # preprocessing, overlays, I/O
-├── eval/                         # scripts that write logs and metrics JSON
-├── app/                          # Streamlit demo
-├── configs/                      # model, layer, and method settings
+│   ├── metrics/                  # deletion, insertion, randomization, pointing game, runtime
+│   ├── utils/                    # images, preprocessing, overlays, manifests, environment
+│   ├── pipeline.py               # explain_image: the one path the CLI, app and eval share
+│   ├── evaluation.py, runner.py  # the evaluation run behind eval/run_explanations.py
+│   └── cli.py                    # explainvision explain | layers | check | app
+├── eval/                         # scripts that write logs, metrics JSON and manifests
+│   ├── runs/                     # one directory per run worth keeping
+│   └── manifests/                # failure-gallery manifests
+├── app/
+│   └── streamlit_app.py          # the demo page
 └── tests/
 ```
 
@@ -113,40 +121,70 @@ ExplainVision/
 
 ## Getting started
 
-**Status: planned / work in progress.** This commit is documentation only. There is no `pyproject.toml`, no `requirements.txt`, no installable package, and no Streamlit app. The commands below are the interface later commits will add. Running them on this commit will fail, because the files do not exist yet.
+**Status: working code, no reported results yet.** The package, the five core explainers (plus optional LIME and SHAP), the evaluation harness, the failure-gallery manifest and the Streamlit page are in the tree, with tests on Linux, Windows and macOS. ResNet-50 and EfficientNet-B0 load torchvision's ImageNet weights. The VisionClassify CIFAR-10 CNN needs its weight file and a pinned config before it can run; see [the CIFAR-10 model](#the-cifar-10-model).
+
+Install (Python 3.10 or newer):
 
 ```bash
 python -m venv .venv
-source .venv/bin/activate
+source .venv/bin/activate          # Windows: .venv\Scripts\activate
 pip install -e ".[app,dev]"
-
-streamlit run app/streamlit_app.py
+explainvision check                # library versions this install will record
 ```
 
-When the evaluation harness exists, a run will look like the line below. The script, not a person editing a file, will write the log and the metrics JSON. That entry point is not in the tree yet.
+Explain one image from the command line. The first run downloads the torchvision weights.
 
 ```bash
-python eval/run_explanations.py --config configs/cifar10_cnn.yaml --out eval/runs/<run-id>
+explainvision explain photo.jpg --config configs/resnet50.yaml --out explanation.png
+explainvision explain photo.jpg --config configs/efficientnet.yaml --methods gradcam integrated_gradients
+explainvision layers --config configs/resnet50.yaml   # layers a CAM method can read
 ```
+
+Open the demo page:
+
+```bash
+explainvision app                  # or: streamlit run app/streamlit_app.py
+```
+
+Run an evaluation. The script, not a person editing a file, writes the run directory described in [eval/README.md](eval/README.md).
+
+```bash
+python eval/download_cifar10.py                                     # CIFAR-10 into data/
+python eval/run_explanations.py --config configs/resnet50.yaml --image-dir my_photos/ --num-images 20
+python eval/run_explanations.py --config configs/cifar10_cnn.yaml --checkpoint checkpoints/cifar10_cnn.pt
+python eval/build_failure_manifest.py --checkpoint checkpoints/cifar10_cnn.pt
+```
+
+Development checks: `make check` runs ruff, mypy and the tests that need no downloads; `pytest -m pretrained` also loads the real ImageNet weights.
+
+### The CIFAR-10 model
+
+`configs/cifar10_cnn.yaml` describes the VisionClassify network, but its architecture fields, `source_commit`, `checkpoint` and `checkpoint_sha256` are placeholders marked `PIN BEFORE USE`. Until they match the real weight file, the app shows its checkpoint-missing state and the evaluation refuses to load the model. To pin it, put the `.pt` file under `checkpoints/` (gitignored) and run:
+
+```bash
+python eval/inspect_checkpoint.py checkpoints/cifar10_cnn.pt --config configs/cifar10_cnn.yaml
+```
+
+It prints the tensors in the file, the SHA-256, and where the config and the file disagree.
 
 ## Results
 
-Results will be reported here after evaluation. This repository has not measured classification accuracy or any explanation score, so none is stated.
+No results yet. No run in `eval/runs/` has been committed, so this README states no accuracy and no explanation score.
 
-Every number that later appears in this file will come from a script in `eval/` that was actually run. The run will save its log and a metrics JSON file, and that file will record the model and the config versions. A number that was not produced that way will not be added. That includes an estimate, a partial run, a score remembered from another project, and a vendor figure presented as a measurement made here.
+Every number that later appears in this file will come from a script in `eval/` that was actually run. The run saves its log and a metrics JSON file, and that file records the model and the config versions. A number that was not produced that way will not be added. That includes an estimate, a partial run, a score remembered from another project, and a vendor figure presented as a measurement made here.
 
-The evaluation will compute deletion AUC, insertion AUC, the model-parameter randomization sanity check of Adebayo et al. (2018), and runtime per method. A pointing-game localization score is optional, and only where a ground-truth region exists. Definitions, citations, and the rule for a reportable run are in [PLAN.md](PLAN.md#evaluation-plan).
+`eval/run_explanations.py` computes deletion AUC, insertion AUC, the model-parameter randomization sanity check of Adebayo et al. (2018), and runtime per method. The pointing game is implemented and recorded as not run, because neither CIFAR-10 nor the ImageNet classification split ships ground-truth regions. Definitions, citations, and the rule for a reportable run are in [PLAN.md](PLAN.md#evaluation-plan) and [eval/README.md](eval/README.md).
 
 ## Roadmap
 
-The work is sequenced in [PLAN.md](PLAN.md#milestones). Checked items there are already in the repository. The rest is ahead.
+The work is sequenced in [PLAN.md](PLAN.md#milestones). Checked items there are in the repository.
 
-1. **Skeleton.** Package layout, pinned dependencies, the MIT license file, and a gitignore for data and checkpoints.
-2. **Models.** Load the pinned VisionClassify CIFAR-10 CNN and the torchvision ImageNet models, with one preprocessing path per checkpoint.
-3. **Explainers.** Grad-CAM, Grad-CAM++, Score-CAM, Integrated Gradients, and saliency behind one heatmap interface. LIME and SHAP after those work.
-4. **Evaluation.** Deletion and insertion, the randomization sanity check, runtime, and a failure-gallery manifest.
-5. **Streamlit.** Upload, top-k, side-by-side overlays, and the failure gallery, calling the same code as `eval/`.
-6. **Write-up.** Fill in Results from the metrics files only.
+1. **Skeleton.** Done: package layout, pinned dependency ranges, the MIT license file, CI on three operating systems.
+2. **Models.** Done for the torchvision ImageNet models. The CIFAR-10 CNN loader is in place and waits for the pinned weight file.
+3. **Explainers.** Done: Grad-CAM, Grad-CAM++, Score-CAM, Integrated Gradients and saliency behind one heatmap interface, plus optional LIME and SHAP.
+4. **Evaluation.** Done: deletion and insertion, the randomization sanity check, runtime, run directories, and the failure-gallery manifest.
+5. **Streamlit.** Done: upload, top-k, raw maps beside overlays, the failure gallery and the footer, calling the same code as `eval/`.
+6. **Write-up.** Next: run the CIFAR-10 CNN evaluation once the checkpoint is pinned, then fill in Results from the metrics files only.
 
 ## Related projects
 

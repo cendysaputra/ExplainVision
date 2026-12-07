@@ -57,6 +57,7 @@ def _run(config_file, tmp_path, repo_root, **kwargs):
         repo_root=repo_root,
         loaded=tiny_loaded(),
         images=_images(),
+        device="cpu",
         **kwargs,
     )
 
@@ -70,6 +71,7 @@ def test_a_run_writes_every_file_plan_md_lists(config_file, tmp_path):
     assert metrics["image_ids"] == ["img0.png", "img1.png", "img2.png"]
     assert set(metrics["methods"]) == {"gradcam", "saliency", "integrated_gradients"}
     assert metrics["model"]["score"] == "logit"
+    assert metrics["device"].startswith("cpu")
     for figure in metrics["figures"]:
         assert (run_dir / figure).is_file()
     assert "reportable" in (run_dir / "eval.log").read_text()

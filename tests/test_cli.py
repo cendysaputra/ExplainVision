@@ -39,11 +39,14 @@ def test_explain_writes_a_figure(tmp_path, configs_dir, capsys):
             "3",
             "--out",
             str(out),
+            "--device",
+            "cpu",
         ]
     )
     text = capsys.readouterr().out
     assert code == 0
     assert out.is_file()
+    assert "on cpu" in text
     assert "explaining class" in text
     assert "gradcam" in text and "8x8 map" in text
     assert "saliency" in text and "32x32 map" in text
@@ -67,3 +70,15 @@ def test_layers_marks_the_default(configs_dir, capsys):
 def test_check_lists_versions(capsys):
     assert main(["check"]) == 0
     assert "torch" in capsys.readouterr().out
+
+
+def test_app_command_points_streamlit_at_the_page():
+    import sys
+
+    from explainvision.cli import app_command, app_script
+
+    assert app_script().name == "streamlit_app.py"
+    assert app_script().is_file()
+    command = app_command(8600)
+    assert command[:4] == [sys.executable, "-m", "streamlit", "run"]
+    assert command[-2:] == ["--server.port", "8600"]

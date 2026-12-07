@@ -52,3 +52,23 @@ def test_failure_manifest_reports_a_missing_dataset(configs_dir, tmp_path, capsy
     )
     assert code == 2
     assert "download_cifar10" in capsys.readouterr().err
+
+
+def test_summarize_run_refuses_a_draft_unless_asked(tmp_path, capsys):
+    import json
+
+    module = _load("summarize_run")
+    (tmp_path / "metrics.json").write_text(
+        json.dumps(
+            {
+                "run_id": "r",
+                "reportable": False,
+                "not_reportable_because": ["the run did not finish"],
+                "methods": {},
+            }
+        )
+    )
+    assert module.main([str(tmp_path)]) == 2
+    assert "did not finish" in capsys.readouterr().err
+    assert module.main([str(tmp_path), "--draft"]) == 0
+    assert capsys.readouterr().out.startswith("**DRAFT")

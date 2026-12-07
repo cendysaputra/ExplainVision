@@ -1,0 +1,81 @@
+"""Markdown tables from a run's ``metrics.json``.
+
+PLAN.md, Phase 5: the README results are filled from ``metrics.json`` only,
+each number linked to its run directory. This module renders that table so
+nobody retypes a value. It refuses a run that is not reportable unless the
+caller asks for a draft, and a draft says so in its first line.
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any
+
+from explainvision.explainers import LABELS
+
+
+class NotReportableError(ValueError):
+    """The run's own metrics say it may not be quoted."""
+
+
+def load_metrics(run_dir: str | Path) -> dict[str, Any]:
+    path = Path(run_dir) / "metrics.json"
+    if not path.is_file():
+        raise FileNotFoundError(f"{path} does not exist; is this a run directory?")
+    data: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
+    return data
+
+
+def _fmt(value: float | None, digits: int = 3) -> str:
+    return "n/a" if value is None else f"{value:.{digits}f}"
+
+
+def _last_stage(randomization: dict[str, Any]) -> tuple[str | None, float | None]:
+    stages = randomization.get("per_stage") or []
+    if not stages:
+        return None, None
+    last = stages[-1]
+    return last["stage"], last["spearman_mean"]
+
+
+def results_table(metrics: dict[str, Any], run_link: str, *, allow_draft: bool = False) -> str:
+    """One row per method; every value comes from ``metrics``."""
+    if not metrics.get("reportable") and not allow_draft:
+        reasons = "; ".join(metrics.get("not_reportable_because") or ["no reason recorded"])
+        raise NotReportableError(f"run {metrics.get('run_id')} is not reportable: {reasons}")
+    lines = []
+    if not metrics.get("reportable"):
+        lines += ["**DRAFT: this run is not reportable and must not be quoted.**", ""]
+    model = metrics.get("model", {})
+    lines.append(
+        f"Model: {model.get('name')} [{model.get('checkpoint_id')}], target layer "
+        f"`{model.get('target_layer')}`, {len(metrics.get('image_ids', []))} images, "
+        f"run [{metrics.get('run_id')}]({run_link})."
+    )
+    lines.append("")
+    lines.append(
+        "| Method | Deletion AUC (lower is better) | Insertion AUC (higher is better) "
+        "| Spearman after full randomization | Median seconds per image |"
+    )
+    lines.append("| --- | --- | --- | --- | --- |")
+    stage_name = None
+    for name, data in metrics.get("methods", {}).items():
+        curves = data["predicted_class"]
+        stage_name, rho = _last_stage(data.get("randomization", {}))
+        runtime = data.get("runtime", {})
+        lines.append(
+            f"| {LABELS.get(name, name)} | {_fmt(curves.get('deletion_auc_mean'))} "
+            f"| {_fmt(curves.get('insertion_auc_mean'))} | {_fmt(rho, 2)} "
+            f"| {_fmt(runtime.get('median_seconds'), 2)} |"
+        )
+    first: dict[str, Any] = next(iter(metrics.get("methods", {}).values()), {})
+    device = first.get("runtime", {}).get("device", "n/a")
+    lines.append("")
+    lines.append(
+        "AUCs are means over the images for the predicted class. The Spearman column is the "
+        f"rank correlation between the trained map and the map after the last cascade stage"
+        f"{f' (`{stage_name}`)' if stage_name else ''}; a value near zero means the map changed "
+        f"with the weights. Runtime is on {device}."
+    )
+    return "\n".join(lines) + "\n"

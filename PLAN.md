@@ -298,11 +298,11 @@ Checked tasks are done in this repository. A later phase starts when the previou
 
 ### Phase 4 — Streamlit
 
-- [ ] Upload, model choice, method choice, layer, class, and top-k.
-- [ ] Original image, model input, top-k bars, raw heatmaps, and overlays, side by side.
-- [ ] Failure-gallery tab bound to the manifest, including the empty-manifest state.
-- [ ] Footer with checkpoint, config, layer, and git revision.
-- [ ] A checkpoint-missing state that does not invent class bars.
+- [x] Upload, model choice, method choice, layer, class, and top-k.
+- [x] Original image, model input, top-k bars, raw heatmaps, and overlays, side by side.
+- [x] Failure-gallery tab bound to the manifest, including the empty-manifest state.
+- [x] Footer with checkpoint, config, layer, and git revision.
+- [x] A checkpoint-missing state that does not invent class bars.
 
 ### Phase 5 — Write-up
 

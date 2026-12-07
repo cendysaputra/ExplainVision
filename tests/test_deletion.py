@@ -79,3 +79,10 @@ def test_heatmap_shape_must_match_input():
     model = BrightnessCNN().eval()
     with pytest.raises(ValueError, match="does not match"):
         deletion_curve(model, bright_square_batch(32), np.zeros((8, 8)), 0)
+
+
+def test_curves_move_the_batch_to_the_model_device():
+    model = BrightnessCNN().eval()
+    batch = bright_square_batch(16).to(torch.float32)
+    curve = deletion_curve(model, batch, _square_heatmap(batch), 0, steps=2)
+    assert curve.probabilities.shape == (3,)

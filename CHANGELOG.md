@@ -40,3 +40,8 @@ All notable changes to ExplainVision are listed here. The format follows
   trained weights and complete methods.
 - `eval/build_failure_manifest.py`, the misclassification manifest capped per
   true class in dataset order.
+- The Streamlit page `app/streamlit_app.py`: upload, model, methods, layer,
+  class and top-k; the model input beside the upload; raw maps at their native
+  grid beside the overlays; a gallery tab bound to the manifest; a footer with
+  checkpoint, config, preprocessing, layer and git revision; and a
+  checkpoint-missing state that shows no class bars.

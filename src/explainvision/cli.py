@@ -3,6 +3,7 @@
 explainvision explain photo.jpg --config configs/resnet50.yaml --out cmp.png
 explainvision layers --config configs/resnet50.yaml
 explainvision check
+explainvision app
 """
 
 from __future__ import annotations
@@ -15,6 +16,7 @@ from pathlib import Path
 
 from explainvision import __version__
 from explainvision.config import ALL_METHODS, ConfigError, load_config
+from explainvision.utils.device import CHOICES as DEVICE_CHOICES
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -34,12 +36,49 @@ def build_parser() -> argparse.ArgumentParser:
     explain.add_argument("--k", type=int, default=5, help="how many top classes to list")
     explain.add_argument("--checkpoint", type=Path, help="weight file for the CIFAR-10 CNN")
     explain.add_argument("--out", type=Path, default=Path("explanation.png"))
+    explain.add_argument(
+        "--device", default="cpu", choices=DEVICE_CHOICES, help="where the model runs"
+    )
 
     layers = sub.add_parser("layers", help="list the layers a CAM method can read")
     layers.add_argument("--config", type=Path, default=Path("configs/resnet50.yaml"))
 
     sub.add_parser("check", help="report the installed libraries")
+
+    app = sub.add_parser("app", help="open the Streamlit demo page")
+    app.add_argument("--port", type=int, help="port for the local server")
     return parser
+
+
+def app_script() -> Path:
+    """``app/streamlit_app.py`` in the source checkout this package runs from."""
+    return Path(__file__).resolve().parents[2] / "app" / "streamlit_app.py"
+
+
+def app_command(port: int | None = None) -> list[str]:
+    command = [sys.executable, "-m", "streamlit", "run", str(app_script())]
+    if port is not None:
+        command += ["--server.port", str(port)]
+    return command
+
+
+def _cmd_app(args: argparse.Namespace) -> int:
+    import importlib.util
+    import subprocess
+
+    if importlib.util.find_spec("streamlit") is None:
+        print(
+            'explainvision: Streamlit is not installed; run pip install -e ".[app]"',
+            file=sys.stderr,
+        )
+        return 2
+    if not app_script().is_file():
+        print(
+            f"explainvision: the app runs from a source checkout; {app_script()} is not there",
+            file=sys.stderr,
+        )
+        return 2
+    return subprocess.call(app_command(args.port))
 
 
 def _cmd_explain(args: argparse.Namespace) -> int:
@@ -52,7 +91,9 @@ def _cmd_explain(args: argparse.Namespace) -> int:
     explain_cfg = cfg.explain
     if args.methods:
         explain_cfg = replace(explain_cfg, methods=tuple(args.methods))
-    loaded = load_model(cfg.model, checkpoint=args.checkpoint)
+    from explainvision.utils.device import resolve_device
+
+    loaded = load_model(cfg.model, checkpoint=args.checkpoint).to(resolve_device(args.device))
     report = explain_image(
         loaded,
         load_image(args.image),
@@ -61,7 +102,7 @@ def _cmd_explain(args: argparse.Namespace) -> int:
         layer=args.layer,
         k=args.k,
     )
-    print(f"model:  {cfg.model.name} [{loaded.checkpoint_id}]")
+    print(f"model:  {cfg.model.name} [{loaded.checkpoint_id}] on {loaded.device}")
     print(f"input:  {loaded.preprocessor.name}")
     for rank, p in enumerate(report.predictions, start=1):
         print(f"  {rank}. {p.label:30s} {p.probability:.4f}  (logit {p.logit:.3f})")
@@ -110,6 +151,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             return _cmd_layers(args)
         if args.command == "check":
             return _cmd_check()
+        if args.command == "app":
+            return _cmd_app(args)
     except (ConfigError, FileNotFoundError, ValueError) as exc:
         print(f"explainvision: {exc}", file=sys.stderr)
         return 2

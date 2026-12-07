@@ -37,4 +37,13 @@ def test_git_clean_and_dirty(tmp_path):
 
 
 def test_device_description_names_the_device():
-    assert device_description().split(":")[0] in {"cpu", "cuda"}
+    assert device_description().split(":")[0] in {"cpu", "cuda", "mps"}
+
+
+def test_device_description_names_the_cpu():
+    import torch
+
+    from explainvision.utils.env import device_description
+
+    assert device_description(torch.device("cpu")).startswith("cpu: ")
+    assert device_description("cpu").startswith("cpu: ")

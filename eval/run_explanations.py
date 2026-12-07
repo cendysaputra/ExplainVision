@@ -21,6 +21,7 @@ from explainvision.datasets import DEFAULT_ROOT, DatasetMissingError
 from explainvision.models.base import CheckpointMissingError
 from explainvision.rundir import RUNS_DIR
 from explainvision.runner import Overrides, execute
+from explainvision.utils.device import CHOICES as DEVICE_CHOICES
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -33,6 +34,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--num-images", type=int, help="override eval.num_images")
     parser.add_argument("--checkpoint", help="weight file for the CIFAR-10 CNN")
     parser.add_argument("--image-dir", help="evaluate the images in this folder instead")
+    parser.add_argument("--device", default="cpu", choices=DEVICE_CHOICES, help="auto picks a GPU")
     return parser
 
 
@@ -51,8 +53,15 @@ def main(argv: list[str] | None = None) -> int:
             run_id=args.run_id,
             runs_dir=args.runs_dir,
             data_root=args.data_root,
+            device=args.device,
         )
-    except (ConfigError, CheckpointMissingError, DatasetMissingError, FileExistsError) as exc:
+    except (
+        ConfigError,
+        CheckpointMissingError,
+        DatasetMissingError,
+        FileExistsError,
+        ValueError,
+    ) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
     print(f"run written to {run_dir}")
