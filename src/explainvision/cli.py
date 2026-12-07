@@ -37,7 +37,7 @@ def build_parser() -> argparse.ArgumentParser:
     explain.add_argument("--checkpoint", type=Path, help="weight file for the CIFAR-10 CNN")
     explain.add_argument("--out", type=Path, default=Path("explanation.png"))
     explain.add_argument(
-        "--device", default="auto", choices=DEVICE_CHOICES, help="where the model runs"
+        "--device", default="cpu", choices=DEVICE_CHOICES, help="where the model runs"
     )
 
     layers = sub.add_parser("layers", help="list the layers a CAM method can read")

@@ -31,6 +31,7 @@ from explainvision.rundir import (
     write_environment,
     write_metrics,
 )
+from explainvision.utils.device import resolve_device
 from explainvision.utils.env import device_description, git_is_clean, git_revision
 
 
@@ -91,6 +92,7 @@ def execute(
     repo_root: str | Path = ".",
     loaded: LoadedModel | None = None,
     images: list[EvalImage] | None = None,
+    device: str = "cpu",
 ) -> Path:
     """Run the evaluation and return the run directory.
 
@@ -120,12 +122,12 @@ def execute(
             from explainvision.models import load_model
 
             loaded = load_model(cfg.model, checkpoint=cfg.model.checkpoint)
-        log.info("model %s [%s]", cfg.model.name, loaded.checkpoint_id)
+        loaded.to(resolve_device(device))
+        device_name = device_description(loaded.device)
+        log.info("model %s [%s] on %s", cfg.model.name, loaded.checkpoint_id, device_name)
         explainers = build_explainers(cfg.explain)
         start = time.perf_counter()
-        result = run_evaluation(
-            loaded, explainers, images, cfg, device=device_description(), log=log
-        )
+        result = run_evaluation(loaded, explainers, images, cfg, device=device_name, log=log)
         metrics = summarize(result, cfg)
         metrics["figures"] = _save_figures(run_dir, result, loaded, images, cfg)
         metrics["wall_seconds"] = time.perf_counter() - start
@@ -164,6 +166,7 @@ def execute(
             "seed": cfg.eval.seed,
             "explain_seed": cfg.explain.seed,
             "image_source": cfg.eval.images,
+            "device": device_description(loaded.device) if loaded is not None else None,
         }
         write_metrics(run_dir, header | metrics)
         log.info("reportable: %s%s", reportable, "" if reportable else f" ({'; '.join(reasons)})")
