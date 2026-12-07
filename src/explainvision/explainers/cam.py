@@ -17,9 +17,11 @@ from unittest import mock
 import numpy as np
 import torch
 from pytorch_grad_cam import (
+    EigenCAM,
     GradCAM,
     GradCAMPlusPlus,
     HiResCAM,
+    LayerCAM,
     ScoreCAM,
     XGradCAM,
 )
@@ -142,3 +144,34 @@ class HiResCAMExplainer(CAMExplainer):
 
     name = "hirescam"
     cam_class = HiResCAM
+
+
+class LayerCAMExplainer(CAMExplainer):
+    """LayerCAM (Jiang et al., 2021): positive gradients weight each location separately.
+
+    It is meant to work on shallower layers too, where the spatial grid is
+    finer than the last convolutional block.
+    """
+
+    name = "layercam"
+    cam_class = LayerCAM
+
+
+class EigenCAMExplainer(CAMExplainer):
+    """Eigen-CAM (Muhammad and Yeasin, 2020): first principal component of the activations.
+
+    It uses no gradient and no class score, so the map is the same for every
+    class. The notes say so, and a figure should not present it as an
+    explanation of one class.
+    """
+
+    name = "eigencam"
+    cam_class = EigenCAM
+
+    def _explain(
+        self, model: nn.Module, batch: torch.Tensor, class_index: int, layer: str | None
+    ) -> tuple[np.ndarray, dict[str, Any]]:
+        raw, notes = super()._explain(model, batch, class_index, layer)
+        notes["class_specific"] = False
+        notes["score"] = "none: principal component of the activations"
+        return raw, notes
