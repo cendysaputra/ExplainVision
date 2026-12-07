@@ -56,7 +56,7 @@ Feature maps, gradients, the target layer, class activation maps, and the compar
 - Turn on LIME, KernelSHAP or GradientSHAP over a fixed grid of regions when the slower surrogates are wanted.
 - Add XGrad-CAM, HiResCAM, LayerCAM or the class-agnostic Eigen-CAM to a config when you want more of the CAM family beside the core five.
 - Overlay each heatmap on the image and compare the methods side by side.
-- Switch model: the VisionClassify CIFAR-10 CNN, or an ImageNet-pretrained torchvision model (ResNet-50 and EfficientNet to start).
+- Switch model: the VisionClassify CIFAR-10 CNN, or an ImageNet-pretrained torchvision model (ResNet-50, EfficientNet-B0, MobileNetV3-Large and ConvNeXt-Tiny).
 - Choose the class to explain: the top prediction, another class in the top-k, or the true label when the image comes from a labeled set.
 - Choose the target layer, with a documented default for each architecture. A CAM method pointed at a layer with no spatial grid stops with a message that names the layer.
 - A model-failure gallery of heatmaps on misclassified images, taken from an `eval/` manifest.
@@ -100,7 +100,7 @@ ExplainVision/
 │   ├── pipeline.svg              # static pipeline figure
 │   ├── pipeline.png
 │   └── methods.md                # one section per explanation method
-├── configs/                      # resnet50.yaml, efficientnet.yaml, cifar10_cnn.yaml
+├── configs/                      # cifar10_cnn, resnet50, efficientnet, mobilenet_v3, convnext
 ├── data/                         # CIFAR-10 and local images (gitignored)
 ├── checkpoints/                  # local weight files (gitignored)
 ├── src/explainvision/
@@ -124,7 +124,7 @@ ExplainVision/
 
 ## Getting started
 
-**Status: working code, no reported results yet.** The package, the five core explainers (plus optional LIME and SHAP), the evaluation harness, the failure-gallery manifest and the Streamlit page are in the tree, with tests on Linux, Windows and macOS. ResNet-50 and EfficientNet-B0 load torchvision's ImageNet weights. The VisionClassify CIFAR-10 CNN needs its weight file and a pinned config before it can run; see [the CIFAR-10 model](#the-cifar-10-model).
+**Status: working code, no reported results yet.** The package, the five core explainers (plus optional LIME and SHAP), the evaluation harness, the failure-gallery manifest and the Streamlit page are in the tree, with tests on Linux, Windows and macOS. ResNet-50, EfficientNet-B0, MobileNetV3-Large and ConvNeXt-Tiny load torchvision's ImageNet weights. The VisionClassify CIFAR-10 CNN needs its weight file and a pinned config before it can run; see [the CIFAR-10 model](#the-cifar-10-model).
 
 Install (Python 3.10 or newer):
 
@@ -140,6 +140,7 @@ Explain one image from the command line. The first run downloads the torchvision
 ```bash
 explainvision explain photo.jpg --config configs/resnet50.yaml --out explanation.png
 explainvision explain photo.jpg --config configs/efficientnet.yaml --methods gradcam integrated_gradients
+explainvision explain photo.jpg --config configs/convnext.yaml   # also mobilenet_v3.yaml
 explainvision explain photo.jpg --json summary.json --save-maps maps/   # top-k and timings as JSON, maps as .npy
 explainvision batch my_photos/ --config configs/resnet50.yaml --out-dir explanations/   # a figure and JSON per image
 explainvision layers --config configs/resnet50.yaml   # layers a CAM method can read

@@ -69,3 +69,6 @@ All notable changes to ExplainVision are listed here. The format follows
   JSON file of boxes per image, the boxes go through the model's own
   preprocessing, and each method gets hits, misses and a score in
   `metrics.json`. `eval.pointing_tolerance` sets the pixel slack.
+- `configs/mobilenet_v3.yaml` and `configs/convnext.yaml`: MobileNetV3-Large
+  and ConvNeXt-Tiny with their ImageNet weights, a 7x7 target layer and a full
+  randomization cascade each.
