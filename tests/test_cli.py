@@ -1,4 +1,5 @@
 import numpy as np
+import pytest
 import torch
 from PIL import Image
 
@@ -253,3 +254,24 @@ def test_classes_rejects_more_classes_than_the_model_has(tmp_path, configs_dir, 
     )
     assert code == 2
     assert "--top must be between 1 and 10" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("command", ["explain", "classes"])
+def test_outline_flag_draws_a_different_figure(tmp_path, configs_dir, capsys, command):
+
+    image = _image(tmp_path)
+    checkpoint = _checkpoint(tmp_path, configs_dir)
+    base = [command, str(image), "--config", str(configs_dir / "cifar10_cnn.yaml")]
+    base += ["--checkpoint", str(checkpoint)]
+    base += ["--methods", "gradcam"] if command == "explain" else ["--method", "gradcam"]
+    plain, outlined = tmp_path / "plain.png", tmp_path / "outlined.png"
+    assert main([*base, "--out", str(plain)]) == 0
+    assert main([*base, "--out", str(outlined), "--outline", "0.2"]) == 0
+    assert not np.array_equal(np.asarray(Image.open(plain)), np.asarray(Image.open(outlined)))
+
+
+@pytest.mark.parametrize("value", ["0", "1.5", "-0.1"])
+def test_outline_refuses_a_share_outside_zero_to_one(tmp_path, value, capsys):
+    with pytest.raises(SystemExit):
+        main(["explain", str(tmp_path / "x.png"), "--outline", value])
+    assert "at most 1" in capsys.readouterr().err
