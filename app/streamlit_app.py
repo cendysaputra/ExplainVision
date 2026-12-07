@@ -142,6 +142,22 @@ def show_downloads(
     )
 
 
+def show_class_comparison(
+    loaded, image, explainer, layer: str, colormap: str, alpha: float
+) -> None:
+    """One method across the top three classes, to see whether the map follows the class."""
+    from explainvision.figures import class_figure
+    from explainvision.pipeline import explain_classes
+
+    top = min(3, loaded.num_classes)
+    reports = explain_classes(loaded, image, explainer, top=top, layer=layer)
+    st.pyplot(class_figure(reports, explainer.name, alpha=alpha, colormap=colormap))
+    st.caption(
+        "A class-discriminative method should move between classes. Eigen-CAM uses no class "
+        "score, so its map stays the same."
+    )
+
+
 def main() -> None:
     st.set_page_config(page_title="ExplainVision", layout="wide")
     st.title("ExplainVision")
@@ -223,6 +239,13 @@ def main() -> None:
                         k=k,
                     )
                 show_report(report, image, state.loaded.preprocessor.name, colormap, alpha)
+                if methods and st.checkbox("Compare the top classes with one method"):
+                    compared = st.selectbox(
+                        "Method to compare", methods, format_func=lambda m: LABELS.get(m, m)
+                    )
+                    show_class_comparison(
+                        state.loaded, image, explainers[compared], layer, colormap, alpha
+                    )
                 show_downloads(
                     report,
                     image_name=upload.name,
