@@ -19,3 +19,28 @@ def test_every_method_has_a_row_in_the_methods_guide(method):
 @pytest.mark.parametrize("path", sorted((ROOT / "configs").glob("*.yaml")), ids=lambda p: p.name)
 def test_every_shipped_config_is_named_in_the_readme(path):
     assert path.stem in (ROOT / "README.md").read_text(encoding="utf-8")
+
+
+def _architecture_modules():
+    import re
+
+    guide = (ROOT / "docs" / "architecture.md").read_text(encoding="utf-8")
+    return sorted(set(re.findall(r"`(explainvision(?:\.\w+)+)`", guide)))
+
+
+@pytest.mark.parametrize("module", _architecture_modules())
+def test_every_module_in_the_architecture_guide_exists(module):
+    import importlib.util
+
+    assert importlib.util.find_spec(module) is not None
+
+
+def test_every_package_module_is_in_the_architecture_guide():
+    guide = (ROOT / "docs" / "architecture.md").read_text(encoding="utf-8")
+    package = ROOT / "src" / "explainvision"
+    skipped = {"__init__", "__main__"}
+    missing = []
+    for path in sorted(package.glob("*.py")):
+        if path.stem not in skipped and f"explainvision.{path.stem}`" not in guide:
+            missing.append(path.stem)
+    assert missing == []
