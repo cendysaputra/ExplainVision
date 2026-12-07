@@ -359,6 +359,24 @@ def _randomization_summary(
     }
 
 
+def _sensitivity_summary(
+    results: Sequence[SensitivityResult] | None, cfg: Config
+) -> dict[str, Any] | None:
+    """Mean of the per-image worst change, with its interval; ``None`` when the metric is off."""
+    if results is None:
+        return None
+    worst = [r.max_change for r in results]
+    return {
+        "images": len(results),
+        "radius": cfg.eval.sensitivity_radius,
+        "samples": cfg.eval.sensitivity_samples,
+        "mean_max_change": _mean(worst),
+        "mean_max_change_ci95": _interval(worst, cfg.eval.seed),
+        "direction": "lower is steadier, not more faithful",
+        "per_image": [r.max_change for r in results],
+    }
+
+
 def _agreement_summary(records: Sequence[ImageRecord]) -> dict[str, Any]:
     pairs: dict[tuple[str, str], list[PairAgreement]] = {}
     for record in records:
@@ -465,6 +483,7 @@ def summarize(result: EvaluationResult, cfg: Config) -> dict[str, Any]:
             "runtime": result.runtime[name].to_dict(),
             "pointing_game": _pointing(records, name, cfg).to_dict(),
             "concentration": _concentration_summary(records, name),
+            "max_sensitivity": _sensitivity_summary(result.sensitivity.get(name), cfg),
         }
 
     labeled = [r for r in records if r.label is not None]
