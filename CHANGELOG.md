@@ -45,3 +45,11 @@ All notable changes to ExplainVision are listed here. The format follows
   grid beside the overlays; a gallery tab bound to the manifest; a footer with
   checkpoint, config, preprocessing, layer and git revision; and a
   checkpoint-missing state that shows no class bars.
+- `explainvision app`, which starts the Streamlit page from the installed
+  package.
+- `eval/summarize_run.py`, which turns a reportable `metrics.json` into the
+  README results table and refuses a run that is not reportable unless
+  `--draft` is given.
+- `--device cpu|cuda|mps|auto` on `explainvision explain` and
+  `eval/run_explanations.py`; the device is recorded in `metrics.json`, and a
+  device that is not available stops the run instead of falling back.
