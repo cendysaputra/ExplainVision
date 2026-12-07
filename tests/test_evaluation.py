@@ -137,3 +137,31 @@ def test_paired_comparison_counts_wins_on_shared_images():
         counts = rows[0][key]
         assert counts["images"] == 3
         assert counts["first_better"] + counts["second_better"] + counts["ties"] == 3
+
+
+def test_max_sensitivity_is_off_unless_the_config_names_images():
+    loaded = tiny_loaded()
+    cfg = _config(loaded)
+    result = run_evaluation(loaded, build_explainers(cfg.explain), _images(), cfg)
+    assert result.sensitivity == {}
+    summary = summarize(result, cfg)
+    assert all(m["max_sensitivity"] is None for m in summary["methods"].values())
+
+
+def test_max_sensitivity_scores_the_first_images_for_every_method():
+    from dataclasses import replace
+
+    loaded = tiny_loaded()
+    base = _config(loaded)
+    cfg = replace(base, eval=replace(base.eval, sensitivity_images=2, sensitivity_samples=2))
+    result = run_evaluation(loaded, build_explainers(cfg.explain), _images(), cfg)
+    assert set(result.sensitivity) == {"saliency", "gradcam"}
+    assert all(len(v) == 2 for v in result.sensitivity.values())
+    summary = summarize(result, cfg)
+    for method in summary["methods"].values():
+        block = method["max_sensitivity"]
+        assert block["images"] == 2
+        assert block["samples"] == 2
+        assert block["mean_max_change"] >= 0
+        assert len(block["per_image"]) == 2
+        assert "not more faithful" in block["direction"]
