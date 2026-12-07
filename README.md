@@ -45,7 +45,7 @@ Blue boxes are the classification path. Tan boxes are the explanation path. The 
 7. **Heatmap.** One single-channel map, upsampled to the image.
 8. **Overlay on image.** The heatmap drawn on the original image, next to the other methods.
 
-Feature maps, gradients, the target layer, class activation maps, and the comparison between methods are written out in [PLAN.md](PLAN.md#background).
+Feature maps, gradients, the target layer, class activation maps, and the comparison between methods are written out in [PLAN.md](PLAN.md#background). What each method reads, what it costs and where it misleads is in [docs/methods.md](docs/methods.md).
 
 ## Features
 
@@ -98,7 +98,8 @@ ExplainVision/
 ├── CHANGELOG.md
 ├── docs/
 │   ├── pipeline.svg              # static pipeline figure
-│   └── pipeline.png
+│   ├── pipeline.png
+│   └── methods.md                # one section per explanation method
 ├── configs/                      # resnet50.yaml, efficientnet.yaml, cifar10_cnn.yaml
 ├── data/                         # CIFAR-10 and local images (gitignored)
 ├── checkpoints/                  # local weight files (gitignored)
