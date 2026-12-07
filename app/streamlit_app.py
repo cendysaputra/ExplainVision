@@ -42,12 +42,13 @@ from explainvision.explainers import (  # noqa: E402
     is_extra_cam,
     is_optional,
 )
+from explainvision.figures import highlight  # noqa: E402
 from explainvision.models.base import LoadedModel  # noqa: E402
 from explainvision.models.layers import spatial_layer_names  # noqa: E402
 from explainvision.pipeline import ImageReport, explain_image  # noqa: E402
 from explainvision.predict import Prediction  # noqa: E402
 from explainvision.utils.image import ImageLoadError, load_image  # noqa: E402
-from explainvision.utils.overlay import overlay, show_grid  # noqa: E402
+from explainvision.utils.overlay import show_grid  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 CONFIGS = ROOT / "configs"
@@ -84,7 +85,9 @@ def _top_k_chart(predictions: Sequence[Prediction]) -> Figure:
     return fig
 
 
-def _method_rows(report: ImageReport, colormap: str, alpha: float) -> None:
+def _method_rows(
+    report: ImageReport, colormap: str, alpha: float, outline_top: float | None = None
+) -> None:
     size = report.model_input.shape[:2]
     for name, explanation in report.explanations.items():
         st.markdown(f"**{LABELS.get(name, name)}** · {explanation.seconds:.2f} s")
@@ -95,7 +98,7 @@ def _method_rows(report: ImageReport, colormap: str, alpha: float) -> None:
             width="stretch",
         )
         right.image(
-            overlay(report.model_input, explanation.heatmap, alpha, colormap),
+            highlight(report.model_input, explanation.heatmap, alpha, colormap, outline_top),
             caption="overlay on the model input",
             width="stretch",
         )
@@ -110,7 +113,12 @@ def _method_rows(report: ImageReport, colormap: str, alpha: float) -> None:
 
 
 def show_report(
-    report: ImageReport, image: Image.Image, preprocessing: str, colormap: str, alpha: float
+    report: ImageReport,
+    image: Image.Image,
+    preprocessing: str,
+    colormap: str,
+    alpha: float,
+    outline_top: float | None = None,
 ) -> None:
     """Upload, model input and top-k side by side, then one row per method."""
     cols = st.columns(3)
@@ -121,7 +129,7 @@ def show_report(
     )
     cols[2].pyplot(_top_k_chart(report.predictions))
     st.subheader(f"Explaining: {report.class_label}")
-    _method_rows(report, colormap, alpha)
+    _method_rows(report, colormap, alpha, outline_top)
     if len(report.explanations) > 1:
         with st.expander("How much do the methods agree?"):
             st.table(agreement_rows(report))
@@ -139,13 +147,14 @@ def show_downloads(
     checkpoint: str,
     colormap: str,
     alpha: float,
+    outline_top: float | None = None,
 ) -> None:
     """Buttons for the comparison figure and the JSON summary of this explanation."""
     stem = Path(image_name).stem or "explanation"
     cols = st.columns(2)
     cols[0].download_button(
         "Download figure (PNG)",
-        figure_png(report, colormap=colormap, alpha=alpha),
+        figure_png(report, colormap=colormap, alpha=alpha, outline_top=outline_top),
         file_name=f"{stem}_explanation.png",
         mime="image/png",
     )
@@ -164,6 +173,7 @@ def show_class_comparison(
     layer: str,
     colormap: str,
     alpha: float,
+    outline_top: float | None = None,
 ) -> None:
     """One method across the top three classes, to see whether the map follows the class."""
     from explainvision.figures import class_figure
@@ -171,7 +181,11 @@ def show_class_comparison(
 
     top = min(3, loaded.num_classes)
     reports = explain_classes(loaded, image, explainer, top=top, layer=layer)
-    st.pyplot(class_figure(reports, explainer.name, alpha=alpha, colormap=colormap))
+    st.pyplot(
+        class_figure(
+            reports, explainer.name, alpha=alpha, colormap=colormap, outline_top=outline_top
+        )
+    )
     st.caption(
         "A class-discriminative method should move between classes. Eigen-CAM uses no class "
         "score, so its map stays the same."
@@ -237,6 +251,9 @@ def main() -> None:
             or COLORMAPS[0]
         )
         alpha = st.slider("Overlay opacity", 0.0, 1.0, float(cfg.explain.alpha), 0.05)
+        outline_top: float | None = None
+        if st.checkbox("Outline the top of each map"):
+            outline_top = st.slider("Share of pixels to outline", 0.05, 0.5, 0.2, 0.05)
 
     explain_tab, gallery_tab = st.tabs(["Explain an image", "Failure gallery"])
 
@@ -269,7 +286,7 @@ def main() -> None:
                         layer=layer,
                         k=k,
                     )
-                show_report(report, image, loaded.preprocessor.name, colormap, alpha)
+                show_report(report, image, loaded.preprocessor.name, colormap, alpha, outline_top)
                 if methods and st.checkbox("Compare the top classes with one method"):
                     compared = (
                         st.selectbox(
@@ -278,7 +295,7 @@ def main() -> None:
                         or methods[0]
                     )
                     show_class_comparison(
-                        loaded, image, explainers[compared], layer, colormap, alpha
+                        loaded, image, explainers[compared], layer, colormap, alpha, outline_top
                     )
                 show_downloads(
                     report,
@@ -287,10 +304,11 @@ def main() -> None:
                     checkpoint=loaded.checkpoint_id,
                     colormap=colormap,
                     alpha=alpha,
+                    outline_top=outline_top,
                 )
 
     with gallery_tab:
-        _gallery(cfg, model_name, state, methods, layer, colormap, alpha)
+        _gallery(cfg, model_name, state, methods, layer, colormap, alpha, outline_top)
 
     st.divider()
     st.caption(footer_text(state.loaded, cfg, config_path.relative_to(ROOT), layer))
@@ -304,6 +322,7 @@ def _gallery(
     layer: str,
     colormap: str,
     alpha: float,
+    outline_top: float | None = None,
 ) -> None:
     from explainvision.datasets import DatasetMissingError, image_by_id
     from explainvision.utils.manifest import default_path
@@ -355,7 +374,7 @@ def _gallery(
             if method in report.explanations:
                 heat = report.explanations[method].heatmap
                 col.image(
-                    overlay(report.model_input, heat, alpha, colormap),
+                    highlight(report.model_input, heat, alpha, colormap, outline_top),
                     caption=f"{title} class: {report.class_label}",
                     width="stretch",
                 )

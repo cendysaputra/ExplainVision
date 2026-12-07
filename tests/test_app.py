@@ -130,3 +130,13 @@ def test_class_comparison_draws_a_figure_and_explains_it():
     at.run()
     assert not at.exception, at.exception
     assert any("class-discriminative" in c.value for c in at.caption)
+
+
+def test_the_outline_slider_appears_only_when_asked(app):
+    sliders = [s.label for s in app.sidebar.slider]
+    assert "Share of pixels to outline" not in sliders
+    box = next(c for c in app.sidebar.checkbox if c.label == "Outline the top of each map")
+    box.check().run()
+    assert not app.exception, app.exception
+    slider = next(s for s in app.sidebar.slider if s.label == "Share of pixels to outline")
+    assert slider.value == pytest.approx(0.2)
