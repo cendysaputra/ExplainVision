@@ -6,7 +6,8 @@ For a fixed image list and every configured method this computes:
   for the true class as a separate record on misclassified labeled images,
 - the cascading randomization check on the first ``randomization_images``,
 - runtime per image, batch size one, after a warmup that is not measured,
-- the pointing game, recorded as not run because the sources have no regions,
+- the pointing game on images that have a ground-truth region, and recorded
+  as not run when no image has one,
 - top-1 agreement on the image list, as context only.
 
 Nothing here decides whether a run is reportable; the script does that from
@@ -28,11 +29,12 @@ from explainvision.config import Config
 from explainvision.datasets import EvalImage
 from explainvision.explainers import Explainer
 from explainvision.metrics.deletion import Curve, deletion_curve, fraction_grid, insertion_curve
-from explainvision.metrics.pointing import pointing_game
+from explainvision.metrics.pointing import PointingResult, is_hit, pointing_game
 from explainvision.metrics.randomization import RandomizationResult, randomization_test
 from explainvision.metrics.runtime import RuntimeResult
 from explainvision.models.base import LoadedModel
 from explainvision.pipeline import explain_image
+from explainvision.regions import Box, model_region
 
 _QUIET = logging.getLogger("explainvision.eval.quiet")
 _QUIET.addHandler(logging.NullHandler())
@@ -49,6 +51,8 @@ class MethodRecord:
     #: Curves for the true class, kept apart and never averaged with the above.
     true_deletion: Curve | None = None
     true_insertion: Curve | None = None
+    #: Whether the map's peak fell in the image's region; ``None`` without a region.
+    pointing_hit: bool | None = None
 
 
 @dataclass
@@ -58,6 +62,7 @@ class ImageRecord:
     predicted: int
     probability: float
     methods: dict[str, MethodRecord] = field(default_factory=dict)
+    has_region: bool = False
 
     @property
     def misclassified(self) -> bool:
@@ -90,9 +95,18 @@ def _curves(
 
 
 def score_image(
-    loaded: LoadedModel, explainers: Mapping[str, Explainer], item: EvalImage, cfg: Config
+    loaded: LoadedModel,
+    explainers: Mapping[str, Explainer],
+    item: EvalImage,
+    cfg: Config,
+    region: np.ndarray | None = None,
 ) -> ImageRecord:
-    """Explain the predicted class with every method and draw its two curves."""
+    """Explain the predicted class with every method and draw its two curves.
+
+    ``region`` is the object of the image's class, aligned with the model
+    input. The pointing game reads the map of that class: the true class when
+    the image is labeled, the predicted class otherwise.
+    """
     report = explain_image(loaded, item.image, explainers=explainers, k=1)
     top = report.predictions[0]
     record = ImageRecord(item.image_id, item.label, top.index, top.probability)
@@ -106,6 +120,10 @@ def score_image(
             method.deletion, method.insertion = _curves(
                 loaded, report.batch, explanation.heatmap, report.class_index, cfg
             )
+            if region is not None and not record.misclassified:
+                method.pointing_hit = is_hit(
+                    explanation.heatmap, region, cfg.eval.pointing_tolerance
+                )
         record.methods[name] = method
     if record.misclassified and item.label is not None:
         truth = explain_image(
@@ -116,6 +134,10 @@ def score_image(
             method.true_deletion, method.true_insertion = _curves(
                 loaded, truth.batch, explanation.heatmap, item.label, cfg
             )
+            if region is not None:
+                method.pointing_hit = is_hit(
+                    explanation.heatmap, region, cfg.eval.pointing_tolerance
+                )
     return record
 
 
@@ -138,6 +160,7 @@ def run_evaluation(
     *,
     device: str = "cpu",
     log: logging.Logger | None = None,
+    regions: Mapping[str, Sequence[Box]] | None = None,
 ) -> EvaluationResult:
     log = log or _QUIET
     if not images:
@@ -150,7 +173,10 @@ def run_evaluation(
 
     records = []
     for position, item in enumerate(images, start=1):
-        record = score_image(loaded, explainers, item, cfg)
+        boxes = (regions or {}).get(item.image_id, [])
+        region = model_region(item.image, boxes, loaded.preprocessor)
+        record = score_image(loaded, explainers, item, cfg, region)
+        record.has_region = region is not None
         records.append(record)
         failed = [n for n, m in record.methods.items() if m.error]
         log.info(
@@ -254,6 +280,28 @@ def _randomization_summary(results: Sequence[RandomizationResult], stages: Seque
     }
 
 
+def _pointing(records: Sequence[ImageRecord], name: str, cfg: Config) -> PointingResult:
+    hits = sum(1 for r in records if r.methods[name].pointing_hit is True)
+    misses = sum(1 for r in records if r.methods[name].pointing_hit is False)
+    return PointingResult(hits, misses, len(records) - hits - misses, cfg.eval.pointing_tolerance)
+
+
+def _pointing_header(records: Sequence[ImageRecord], cfg: Config) -> dict[str, Any]:
+    with_region = sum(1 for r in records if r.has_region)
+    if not with_region:
+        return pointing_game([]).to_dict() | {
+            "note": "no image in this run has a ground-truth region"
+        }
+    return {
+        "status": "ran",
+        "regions_file": cfg.eval.regions,
+        "images_with_region": with_region,
+        "tolerance_pixels": cfg.eval.pointing_tolerance,
+        "class": "true class when labeled, predicted class otherwise",
+        "note": "scores are per method, under methods.<name>.pointing_game",
+    }
+
+
 def summarize(result: EvaluationResult, cfg: Config) -> dict[str, Any]:
     """The metric part of ``metrics.json``: plain values, per image and mean."""
     records = result.images
@@ -277,6 +325,7 @@ def summarize(result: EvaluationResult, cfg: Config) -> dict[str, Any]:
                 result.randomization.get(name, []), result.stages
             ),
             "runtime": result.runtime[name].to_dict(),
+            "pointing_game": _pointing(records, name, cfg).to_dict(),
         }
 
     labeled = [r for r in records if r.label is not None]
@@ -307,8 +356,7 @@ def summarize(result: EvaluationResult, cfg: Config) -> dict[str, Any]:
         "randomization_stages": result.stages,
         "methods": methods,
         "incomplete_methods": incomplete,
-        "pointing_game": pointing_game([]).to_dict()
-        | {"note": "the image source has no ground-truth regions"},
+        "pointing_game": _pointing_header(records, cfg),
         "agreement_on_image_list": {
             "labeled_images": len(labeled),
             "top1_correct": correct,
