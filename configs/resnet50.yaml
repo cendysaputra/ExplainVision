@@ -1,0 +1,21 @@
+# torchvision ResNet-50 with ImageNet weights (He et al., 2016).
+# Preprocessing is the weights enum's own transforms(), never a retyped copy.
+model:
+  name: ResNet-50 (ImageNet)
+  family: torchvision
+  constructor: resnet50
+  weights: ResNet50_Weights.IMAGENET1K_V2
+  # Last convolutional stage: semantic channels on a 7x7 grid for a 224x224 input.
+  target_layer: layer4
+  score: logit
+  # Cascading randomization, top of the network first (Adebayo et al., 2018).
+  randomization_stages: [fc, layer4, layer3, layer2, layer1]
+
+explain:
+  methods: [gradcam, gradcampp, scorecam, integrated_gradients, saliency]
+  ig_steps: 50
+  ig_baseline: zeros
+  scorecam_batch_size: 32
+  seed: 0
+  colormap: turbo
+  alpha: 0.5
