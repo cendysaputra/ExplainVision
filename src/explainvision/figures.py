@@ -41,7 +41,12 @@ def highlight(
 
 
 def comparison_figure(
-    report: ImageReport, *, alpha: float = 0.5, colormap: str = "turbo", title: str | None = None
+    report: ImageReport,
+    *,
+    alpha: float = 0.5,
+    colormap: str = "turbo",
+    title: str | None = None,
+    outline_top: float | None = None,
 ) -> Figure:
     """Two rows per figure: the raw map on its native grid, then the overlay.
 
@@ -68,7 +73,9 @@ def comparison_figure(
         h, w = explanation.grid
         axes[0][col].imshow(show_grid(explanation.raw, size, colormap))
         axes[0][col].set_title(f"{LABELS.get(name, name)}\nraw {h}x{w}", fontsize=9)
-        axes[1][col].imshow(overlay(report.model_input, explanation.heatmap, alpha, colormap))
+        axes[1][col].imshow(
+            highlight(report.model_input, explanation.heatmap, alpha, colormap, outline_top)
+        )
         axes[1][col].set_title(f"{explanation.seconds:.2f} s", fontsize=8)
     for ax in axes.flat:
         ax.set_xticks([])
@@ -82,7 +89,12 @@ def comparison_figure(
 
 
 def class_figure(
-    reports: list[ImageReport], method: str, *, alpha: float = 0.5, colormap: str = "turbo"
+    reports: list[ImageReport],
+    method: str,
+    *,
+    alpha: float = 0.5,
+    colormap: str = "turbo",
+    outline_top: float | None = None,
 ) -> Figure:
     """The same method for several classes of one image, one overlay per class."""
     columns = 1 + len(reports)
@@ -96,7 +108,9 @@ def class_figure(
         if explanation is None:
             ax.text(0.5, 0.5, report.errors.get(method, "no map"), ha="center", fontsize=7)
         else:
-            ax.imshow(overlay(report.model_input, explanation.heatmap, alpha, colormap))
+            ax.imshow(
+                highlight(report.model_input, explanation.heatmap, alpha, colormap, outline_top)
+            )
         p = probabilities.get(report.class_index)
         ax.set_title(
             f"{report.class_label[:20]}\n" + ("" if p is None else f"p={p:.2f}"), fontsize=8
