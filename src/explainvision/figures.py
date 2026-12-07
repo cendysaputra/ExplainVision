@@ -15,6 +15,7 @@ from matplotlib.figure import Figure  # noqa: E402
 
 from explainvision.explainers import LABELS  # noqa: E402
 from explainvision.metrics.deletion import Curve  # noqa: E402
+from explainvision.metrics.pointing import is_hit, peak  # noqa: E402
 from explainvision.metrics.randomization import RandomizationResult  # noqa: E402
 from explainvision.pipeline import ImageReport  # noqa: E402
 from explainvision.utils.overlay import overlay, show_grid  # noqa: E402
@@ -117,6 +118,33 @@ def randomization_figure(
     fig.suptitle(
         title or f"{LABELS.get(result.method, result.method)}: cascading randomization", fontsize=9
     )
+    fig.tight_layout()
+    return fig
+
+
+def pointing_figure(
+    model_input: np.ndarray,
+    region: np.ndarray,
+    heatmaps: Mapping[str, np.ndarray],
+    *,
+    tolerance: int = 0,
+    colormap: str = "turbo",
+    alpha: float = 0.5,
+    title: str | None = None,
+) -> Figure:
+    """Each method's map with the region outlined and its peak marked hit or miss."""
+    columns = max(1, len(heatmaps))
+    fig, axes = plt.subplots(1, columns, figsize=(2.4 * columns, 2.8), squeeze=False)
+    for ax, (name, heatmap) in zip(axes[0], heatmaps.items(), strict=False):
+        ax.imshow(overlay(model_input, heatmap, alpha, colormap))
+        ax.contour(np.asarray(region, dtype=float), levels=[0.5], colors="white", linewidths=1.2)
+        row, col = peak(heatmap)
+        hit = is_hit(heatmap, region, tolerance)
+        ax.plot(col, row, marker="o" if hit else "x", color="lime" if hit else "red", ms=8, mew=2)
+        ax.set_title(f"{LABELS.get(name, name)}\n{'hit' if hit else 'miss'}", fontsize=8)
+        ax.set_xticks([])
+        ax.set_yticks([])
+    fig.suptitle(title or "pointing game: region outlined, peak marked", fontsize=9)
     fig.tight_layout()
     return fig
 
