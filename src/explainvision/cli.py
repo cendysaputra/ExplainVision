@@ -16,6 +16,7 @@ from pathlib import Path
 
 from explainvision import __version__
 from explainvision.config import ALL_METHODS, ConfigError, load_config
+from explainvision.utils.device import CHOICES as DEVICE_CHOICES
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -35,6 +36,9 @@ def build_parser() -> argparse.ArgumentParser:
     explain.add_argument("--k", type=int, default=5, help="how many top classes to list")
     explain.add_argument("--checkpoint", type=Path, help="weight file for the CIFAR-10 CNN")
     explain.add_argument("--out", type=Path, default=Path("explanation.png"))
+    explain.add_argument(
+        "--device", default="auto", choices=DEVICE_CHOICES, help="where the model runs"
+    )
 
     layers = sub.add_parser("layers", help="list the layers a CAM method can read")
     layers.add_argument("--config", type=Path, default=Path("configs/resnet50.yaml"))
@@ -87,7 +91,9 @@ def _cmd_explain(args: argparse.Namespace) -> int:
     explain_cfg = cfg.explain
     if args.methods:
         explain_cfg = replace(explain_cfg, methods=tuple(args.methods))
-    loaded = load_model(cfg.model, checkpoint=args.checkpoint)
+    from explainvision.utils.device import resolve_device
+
+    loaded = load_model(cfg.model, checkpoint=args.checkpoint).to(resolve_device(args.device))
     report = explain_image(
         loaded,
         load_image(args.image),
@@ -96,7 +102,7 @@ def _cmd_explain(args: argparse.Namespace) -> int:
         layer=args.layer,
         k=args.k,
     )
-    print(f"model:  {cfg.model.name} [{loaded.checkpoint_id}]")
+    print(f"model:  {cfg.model.name} [{loaded.checkpoint_id}] on {loaded.device}")
     print(f"input:  {loaded.preprocessor.name}")
     for rank, p in enumerate(report.predictions, start=1):
         print(f"  {rank}. {p.label:30s} {p.probability:.4f}  (logit {p.logit:.3f})")
