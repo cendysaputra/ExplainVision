@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import asdict, dataclass, field
+from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -58,6 +59,22 @@ class ImageReport:
             },
             "errors": dict(self.errors),
         }
+
+
+def save_maps(report: ImageReport, directory: Path) -> list[Path]:
+    """Write each method's heatmap and raw map as ``.npy`` files in ``directory``.
+
+    ``<method>_heatmap.npy`` is the model-input-sized map in ``[0, 1]``;
+    ``<method>_raw.npy`` is the map at its native grid, before upsampling.
+    """
+    directory.mkdir(parents=True, exist_ok=True)
+    written: list[Path] = []
+    for name, explanation in report.explanations.items():
+        for suffix, values in (("heatmap", explanation.heatmap), ("raw", explanation.raw)):
+            path = directory / f"{name}_{suffix}.npy"
+            np.save(path, np.asarray(values))
+            written.append(path)
+    return written
 
 
 def _plain(value: Any) -> Any:
