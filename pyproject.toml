@@ -74,6 +74,13 @@ markers = [
 
 # The metric code is what a reported number rests on, so it must be fully typed.
 [[tool.mypy.overrides]]
-module = ["explainvision.metrics.*", "explainvision.report", "explainvision.regions"]
+module = [
+    "explainvision.metrics.*",
+    "explainvision.report",
+    "explainvision.regions",
+    "explainvision.evaluation",
+    "explainvision.runner",
+    "explainvision.batch",
+]
 disallow_untyped_defs = true
 disallow_incomplete_defs = true

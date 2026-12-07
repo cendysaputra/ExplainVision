@@ -8,6 +8,7 @@ so it can be tested.
 from __future__ import annotations
 
 import time
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 from pathlib import Path
@@ -16,8 +17,8 @@ from typing import Any
 from explainvision import __version__
 from explainvision.config import Config, load_config
 from explainvision.datasets import DEFAULT_ROOT, EvalImage, eval_images
-from explainvision.evaluation import run_evaluation, summarize
-from explainvision.explainers import build_explainers
+from explainvision.evaluation import EvaluationResult, run_evaluation, summarize
+from explainvision.explainers import Explainer, build_explainers
 from explainvision.figures import (
     agreement_figure,
     curves_figure,
@@ -27,7 +28,7 @@ from explainvision.figures import (
 )
 from explainvision.models.base import LoadedModel
 from explainvision.pipeline import explain_image
-from explainvision.regions import load_regions, model_region
+from explainvision.regions import Box, load_regions, model_region
 from explainvision.rundir import (
     RUNS_DIR,
     attach_log,
@@ -78,7 +79,13 @@ def resolve_config(cfg: Config, overrides: Overrides) -> Config:
 
 
 def _pointing_example(
-    run_dir: Path, result, loaded: LoadedModel, images, cfg: Config, explainers, regions
+    run_dir: Path,
+    result: EvaluationResult,
+    loaded: LoadedModel,
+    images: Sequence[EvalImage],
+    cfg: Config,
+    explainers: Mapping[str, Explainer],
+    regions: Mapping[str, Sequence[Box]],
 ) -> Path | None:
     """The pointing-game figure for the first image that has a region."""
     for item, record in zip(images, result.images, strict=False):
@@ -104,12 +111,12 @@ def _pointing_example(
 
 def _save_figures(
     run_dir: Path,
-    result,
+    result: EvaluationResult,
     loaded: LoadedModel,
-    images,
+    images: Sequence[EvalImage],
     cfg: Config,
-    explainers=None,
-    regions=None,
+    explainers: Mapping[str, Explainer] | None = None,
+    regions: Mapping[str, Sequence[Box]] | None = None,
     summary: dict[str, Any] | None = None,
 ) -> list[str]:
     saved = []
