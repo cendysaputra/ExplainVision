@@ -3,6 +3,7 @@
 explainvision explain photo.jpg --config configs/resnet50.yaml --out cmp.png
 explainvision explain photo.jpg --json summary.json --save-maps maps/
 explainvision batch my_photos/ --config configs/resnet50.yaml --out-dir explanations/
+explainvision score photo.jpg --config configs/resnet50.yaml
 explainvision methods --config configs/resnet50.yaml
 explainvision layers --config configs/resnet50.yaml
 explainvision check
@@ -58,6 +59,16 @@ def build_parser() -> argparse.ArgumentParser:
     batch.add_argument("--checkpoint", type=Path, help="weight file for the CIFAR-10 CNN")
     batch.add_argument("--out-dir", type=Path, default=Path("explanations"))
     batch.add_argument(
+        "--device", default="cpu", choices=DEVICE_CHOICES, help="where the model runs"
+    )
+
+    score = sub.add_parser("score", help="deletion and insertion AUC of each method on one image")
+    score.add_argument("image", type=Path, help="a PNG, JPEG or WEBP file")
+    score.add_argument("--config", type=Path, default=Path("configs/resnet50.yaml"))
+    score.add_argument("--methods", nargs="+", choices=ALL_METHODS, help="override the config")
+    score.add_argument("--class", dest="class_index", type=int, help="class index to explain")
+    score.add_argument("--checkpoint", type=Path, help="weight file for the CIFAR-10 CNN")
+    score.add_argument(
         "--device", default="cpu", choices=DEVICE_CHOICES, help="where the model runs"
     )
 
@@ -195,6 +206,33 @@ def _cmd_batch(args: argparse.Namespace) -> int:
     return 1 if result.failed and not result.explained else 0
 
 
+def _cmd_score(args: argparse.Namespace) -> int:
+    from explainvision.evaluation import image_curves
+    from explainvision.models import load_model
+    from explainvision.pipeline import explain_image
+    from explainvision.utils.device import resolve_device
+    from explainvision.utils.image import load_image
+
+    cfg = load_config(args.config)
+    if args.methods:
+        cfg = replace(cfg, explain=replace(cfg.explain, methods=tuple(args.methods)))
+    loaded = load_model(cfg.model, checkpoint=args.checkpoint).to(resolve_device(args.device))
+    report = explain_image(
+        loaded, load_image(args.image), cfg=cfg.explain, class_index=args.class_index, k=1
+    )
+    print(f"class {report.class_index} ({report.class_label}), {cfg.eval.steps} steps")
+    print(f"{'method':22s} {'deletion AUC':>13s} {'insertion AUC':>14s}")
+    for name, explanation in report.explanations.items():
+        deletion, insertion = image_curves(
+            loaded, report.batch, explanation.heatmap, report.class_index, cfg
+        )
+        print(f"{name:22s} {deletion.auc:13.3f} {insertion.auc:14.3f}")
+    for name, message in report.errors.items():
+        print(f"{name:22s} failed: {message}", file=sys.stderr)
+    print("one image says little; deletion: lower is better, insertion: higher is better")
+    return 1 if report.errors and not report.explanations else 0
+
+
 def _cmd_methods(args: argparse.Namespace) -> int:
     from explainvision.config import CORE_METHODS
     from explainvision.explainers import LABELS, build_explainer, is_extra_cam, is_optional
@@ -246,6 +284,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             return _cmd_explain(args)
         if args.command == "batch":
             return _cmd_batch(args)
+        if args.command == "score":
+            return _cmd_score(args)
         if args.command == "methods":
             return _cmd_methods(args)
         if args.command == "layers":

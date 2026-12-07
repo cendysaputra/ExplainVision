@@ -170,3 +170,26 @@ def test_methods_lists_every_method_and_marks_the_enabled_ones(configs_dir, caps
     assert rows["gradcam"].startswith("*") and "cam" in rows["gradcam"]
     assert rows["lime"].startswith(" ") and "optional" in rows["lime"]
     assert "extra CAM" in rows["eigencam"]
+
+
+def test_score_prints_both_areas_per_method(tmp_path, configs_dir, capsys):
+    code = main(
+        [
+            "score",
+            str(_image(tmp_path)),
+            "--config",
+            str(configs_dir / "cifar10_cnn.yaml"),
+            "--checkpoint",
+            str(_checkpoint(tmp_path, configs_dir)),
+            "--methods",
+            "gradcam",
+            "saliency",
+        ]
+    )
+    out = capsys.readouterr().out
+    assert code == 0
+    rows = [line.split() for line in out.splitlines() if line.startswith(("gradcam", "saliency"))]
+    assert [r[0] for r in rows] == ["gradcam", "saliency"]
+    for row in rows:
+        assert 0.0 <= float(row[1]) <= 1.0 and 0.0 <= float(row[2]) <= 1.0
+    assert "lower is better" in out
