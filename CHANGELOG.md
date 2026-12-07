@@ -83,3 +83,5 @@ All notable changes to ExplainVision are listed here. The format follows
   which prints deletion and insertion AUC per method for one image.
 - `explainvision classes`, which draws one method for each of the top
   classes of an image, to see whether the map moves with the class.
+- The page can draw one method across the top three classes of the uploaded
+  image.
