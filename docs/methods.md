@@ -57,4 +57,6 @@ highlighted object caused the label, or that another method would agree.
 The evaluation harness measures two separate things: whether removing the
 highlighted pixels lowers the score (deletion and insertion), and whether the
 map changes when the weights are destroyed (the randomization check). A method
-can pass one and fail the other. See [PLAN.md](../PLAN.md#evaluation-plan).
+can pass one and fail the other. Max-sensitivity, when a run turns it on, adds
+a third: how far the map moves under small input noise. A steady map is not a
+faithful one, so it never ranks methods alone. See [PLAN.md](../PLAN.md#evaluation-plan).
