@@ -19,10 +19,14 @@ import sys
 from collections.abc import Sequence
 from dataclasses import replace
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from explainvision import __version__
 from explainvision.config import ALL_METHODS, ConfigError, load_config
 from explainvision.utils.device import CHOICES as DEVICE_CHOICES
+
+if TYPE_CHECKING:
+    from explainvision.models.base import LoadedModel
 
 
 def _fraction(text: str) -> float:
@@ -33,6 +37,7 @@ def _fraction(text: str) -> float:
     return value
 
 
+CLASS_HELP = "class to explain: an index or the exact label, e.g. 281 or 'tabby'"
 OUTLINE_HELP = "outline this share of each map's highest pixels, e.g. 0.2"
 
 
@@ -48,7 +53,7 @@ def build_parser() -> argparse.ArgumentParser:
     explain.add_argument("image", type=Path, help="a PNG, JPEG or WEBP file")
     explain.add_argument("--config", type=Path, default=Path("configs/resnet50.yaml"))
     explain.add_argument("--methods", nargs="+", choices=ALL_METHODS, help="override the config")
-    explain.add_argument("--class", dest="class_index", type=int, help="class index to explain")
+    explain.add_argument("--class", dest="class_index", metavar="CLASS", help=CLASS_HELP)
     explain.add_argument("--layer", help="target layer for the CAM methods")
     explain.add_argument("--k", type=int, default=5, help="how many top classes to list")
     explain.add_argument("--checkpoint", type=Path, help="weight file for the CIFAR-10 CNN")
@@ -80,7 +85,7 @@ def build_parser() -> argparse.ArgumentParser:
     score.add_argument("image", type=Path, help="a PNG, JPEG or WEBP file")
     score.add_argument("--config", type=Path, default=Path("configs/resnet50.yaml"))
     score.add_argument("--methods", nargs="+", choices=ALL_METHODS, help="override the config")
-    score.add_argument("--class", dest="class_index", type=int, help="class index to explain")
+    score.add_argument("--class", dest="class_index", metavar="CLASS", help=CLASS_HELP)
     score.add_argument("--checkpoint", type=Path, help="weight file for the CIFAR-10 CNN")
     score.add_argument(
         "--noise",
@@ -150,6 +155,12 @@ def _cmd_app(args: argparse.Namespace) -> int:
     return subprocess.call(app_command(args.port))
 
 
+def _class_index(loaded: LoadedModel, value: str | None) -> int | None:
+    from explainvision.predict import resolve_class
+
+    return None if value is None else resolve_class(loaded.labels, value)
+
+
 def _cmd_explain(args: argparse.Namespace) -> int:
     from explainvision.figures import comparison_figure, save_figure
     from explainvision.models import load_model
@@ -167,7 +178,7 @@ def _cmd_explain(args: argparse.Namespace) -> int:
         loaded,
         load_image(args.image),
         cfg=explain_cfg,
-        class_index=args.class_index,
+        class_index=_class_index(loaded, args.class_index),
         layer=args.layer,
         k=args.k,
     )
@@ -260,7 +271,11 @@ def _cmd_score(args: argparse.Namespace) -> int:
         cfg = replace(cfg, explain=replace(cfg.explain, methods=tuple(args.methods)))
     loaded = load_model(cfg.model, checkpoint=args.checkpoint).to(resolve_device(args.device))
     report = explain_image(
-        loaded, load_image(args.image), cfg=cfg.explain, class_index=args.class_index, k=1
+        loaded,
+        load_image(args.image),
+        cfg=cfg.explain,
+        class_index=_class_index(loaded, args.class_index),
+        k=1,
     )
     if args.noise < 0:
         raise ValueError("--noise cannot be negative")
