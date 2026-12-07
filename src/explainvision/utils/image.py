@@ -10,6 +10,8 @@ from PIL import Image, ImageOps, UnidentifiedImageError
 
 #: Formats the demo accepts for upload (PLAN.md, Streamlit app, Inputs).
 SUPPORTED_FORMATS = ("PNG", "JPEG", "WEBP")
+#: File name endings read from an image folder.
+SUPPORTED_SUFFIXES = (".png", ".jpg", ".jpeg", ".webp")
 
 
 class ImageLoadError(ValueError):
