@@ -25,6 +25,17 @@ from explainvision.config import ALL_METHODS, ConfigError, load_config
 from explainvision.utils.device import CHOICES as DEVICE_CHOICES
 
 
+def _fraction(text: str) -> float:
+    """An argparse type for a share of the pixels, in (0, 1]."""
+    value = float(text)
+    if not 0.0 < value <= 1.0:
+        raise argparse.ArgumentTypeError("must be above 0 and at most 1")
+    return value
+
+
+OUTLINE_HELP = "outline this share of each map's highest pixels, e.g. 0.2"
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="explainvision",
@@ -49,6 +60,7 @@ def build_parser() -> argparse.ArgumentParser:
     explain.add_argument(
         "--save-maps", type=Path, help="also write each map as .npy files in this directory"
     )
+    explain.add_argument("--outline", type=_fraction, metavar="FRACTION", help=OUTLINE_HELP)
 
     batch = sub.add_parser("batch", help="explain every image in a folder")
     batch.add_argument("image_dir", type=Path, help="a folder of PNG, JPEG or WEBP files")
@@ -59,6 +71,7 @@ def build_parser() -> argparse.ArgumentParser:
     batch.add_argument("--limit", type=int, help="only the first N files by name")
     batch.add_argument("--checkpoint", type=Path, help="weight file for the CIFAR-10 CNN")
     batch.add_argument("--out-dir", type=Path, default=Path("explanations"))
+    batch.add_argument("--outline", type=_fraction, metavar="FRACTION", help=OUTLINE_HELP)
     batch.add_argument(
         "--device", default="cpu", choices=DEVICE_CHOICES, help="where the model runs"
     )
@@ -88,6 +101,7 @@ def build_parser() -> argparse.ArgumentParser:
     classes.add_argument("--layer", help="target layer for a CAM method")
     classes.add_argument("--checkpoint", type=Path, help="weight file for the CIFAR-10 CNN")
     classes.add_argument("--out", type=Path, default=Path("classes.png"))
+    classes.add_argument("--outline", type=_fraction, metavar="FRACTION", help=OUTLINE_HELP)
     classes.add_argument(
         "--device", default="cpu", choices=DEVICE_CHOICES, help="where the model runs"
     )
@@ -175,7 +189,12 @@ def _cmd_explain(args: argparse.Namespace) -> int:
         for pair in pairwise_agreement(heatmaps):
             rho = "n/a" if pair.to_dict()["spearman"] is None else f"{pair.spearman:+.2f}"
             print(f"  {pair.first} / {pair.second}: {rho}, {pair.top_iou:.2f}")
-    fig = comparison_figure(report, alpha=explain_cfg.alpha, colormap=explain_cfg.colormap)
+    fig = comparison_figure(
+        report,
+        alpha=explain_cfg.alpha,
+        colormap=explain_cfg.colormap,
+        outline_top=args.outline,
+    )
     print(f"saved {save_figure(fig, args.out)}")
     if args.json:
         summary = {
@@ -214,6 +233,7 @@ def _cmd_batch(args: argparse.Namespace) -> int:
             k=args.k,
             limit=args.limit,
             layer=args.layer,
+            outline_top=args.outline,
         )
     except DatasetMissingError as exc:
         print(f"explainvision: {exc}", file=sys.stderr)
@@ -295,7 +315,13 @@ def _cmd_classes(args: argparse.Namespace) -> int:
     for report in reports:
         failed = report.errors.get(args.method)
         print(f"  {report.class_label:30s}" + (f" failed: {failed}" if failed else ""))
-    fig = class_figure(reports, args.method, alpha=cfg.explain.alpha, colormap=cfg.explain.colormap)
+    fig = class_figure(
+        reports,
+        args.method,
+        alpha=cfg.explain.alpha,
+        colormap=cfg.explain.colormap,
+        outline_top=args.outline,
+    )
     print(f"saved {save_figure(fig, args.out)}")
     return 0
 

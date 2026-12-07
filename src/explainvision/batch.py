@@ -54,8 +54,12 @@ def explain_folder(
     k: int = 5,
     limit: int | None = None,
     layer: str | None = None,
+    outline_top: float | None = None,
 ) -> BatchResult:
-    """Explain the top class of each image in ``image_dir``, in file-name order."""
+    """Explain the top class of each image in ``image_dir``, in file-name order.
+
+    ``outline_top`` outlines that fraction of each map on its overlay.
+    """
     from explainvision.figures import comparison_figure, save_figure
 
     items = iter_folder(image_dir, limit)
@@ -72,7 +76,13 @@ def explain_folder(
         except (RuntimeError, ValueError) as exc:
             result.failed[item.image_id] = str(exc)
             continue
-        fig = comparison_figure(report, alpha=cfg.alpha, colormap=cfg.colormap, title=item.image_id)
+        fig = comparison_figure(
+            report,
+            alpha=cfg.alpha,
+            colormap=cfg.colormap,
+            title=item.image_id,
+            outline_top=outline_top,
+        )
         save_figure(fig, out / f"{stem}.png")
         summary = {"image": item.image_id, **report.to_dict()}
         (out / f"{stem}.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")

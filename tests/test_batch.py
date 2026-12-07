@@ -64,3 +64,13 @@ def test_an_empty_folder_says_so(tmp_path):
     with pytest.raises(DatasetMissingError, match="no PNG"):
         explain_folder(tiny_loaded(), tmp_path / "empty", tmp_path / "out", cfg=FAST)
     assert not (tmp_path / "out").exists()
+
+
+def test_an_outline_changes_the_saved_figures(tmp_path):
+    folder = _folder(tmp_path, ["a.png"])
+    explain_folder(tiny_loaded(), folder, tmp_path / "plain", cfg=FAST)
+    explain_folder(tiny_loaded(), folder, tmp_path / "outlined", cfg=FAST, outline_top=0.2)
+    plain = np.asarray(Image.open(tmp_path / "plain" / "a.png"))
+    outlined = np.asarray(Image.open(tmp_path / "outlined" / "a.png"))
+    assert plain.shape == outlined.shape
+    assert not np.array_equal(plain, outlined)

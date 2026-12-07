@@ -108,3 +108,39 @@ def test_class_figure_has_a_panel_per_class(tmp_path):
     assert len(fig.axes) == 4
     assert fig.axes[1].get_title().startswith(reports[0].class_label)
     assert save_figure(fig, tmp_path / "classes.png").is_file()
+
+
+def test_highlight_without_a_fraction_is_the_plain_overlay():
+    from explainvision.figures import highlight
+    from explainvision.utils.overlay import overlay
+
+    image = np.full((8, 8, 3), 100, dtype=np.uint8)
+    heat = np.linspace(0, 1, 64).reshape(8, 8)
+    assert np.array_equal(highlight(image, heat, 0.5), overlay(image, heat, 0.5))
+
+
+def test_highlight_outlines_the_top_of_the_map_in_white():
+    from explainvision.figures import highlight
+
+    image = np.zeros((8, 8, 3), dtype=np.uint8)
+    heat = np.zeros((8, 8))
+    heat[2:6, 2:6] = 1.0
+    drawn = highlight(image, heat, alpha=0.0, outline_top=0.25)
+    assert drawn[2, 2].tolist() == [255, 255, 255]
+    assert drawn[4, 4].tolist() == [0, 0, 0]
+    assert drawn[0, 0].tolist() == [0, 0, 0]
+
+
+def test_comparison_and_class_figures_accept_an_outline():
+    from explainvision.explainers import build_explainer
+    from explainvision.figures import class_figure
+    from explainvision.pipeline import explain_classes
+
+    image = Image.fromarray(np.random.default_rng(3).integers(0, 255, (20, 20, 3), np.uint8))
+    cfg = ExplainConfig.from_dict({"methods": ["gradcam"]})
+    report = explain_image(tiny_loaded(), image, cfg=cfg, k=3)
+    plain = comparison_figure(report).axes[3].images[0].get_array()
+    outlined = comparison_figure(report, outline_top=0.2).axes[3].images[0].get_array()
+    assert not np.array_equal(np.asarray(plain), np.asarray(outlined))
+    reports = explain_classes(tiny_loaded(), image, build_explainer("gradcam"), top=2)
+    assert len(class_figure(reports, "gradcam", outline_top=0.2).axes) == 3

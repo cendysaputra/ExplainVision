@@ -55,6 +55,8 @@ def test_every_package_module_is_in_the_architecture_guide():
         "Download summary (JSON)",
         "Target layer (CAM methods)",
         "Overlay opacity",
+        "Outline the top of each map",
+        "Share of pixels to outline",
     ],
 )
 def test_the_app_guide_uses_the_labels_on_the_page(label):

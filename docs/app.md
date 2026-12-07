@@ -23,6 +23,10 @@ explainvision app --port 8502
   Attribution methods such as Integrated Gradients ignore it, and the page
   says so under their map.
 - **Top-k**, **Colormap** and **Overlay opacity** change only what is drawn.
+- **Outline the top of each map** draws a white edge around the highest share
+  of each map's pixels (20% unless you move **Share of pixels to outline**).
+  The outline marks where the map is highest. It is not a segmentation of the
+  object.
 
 ## Explain an image
 

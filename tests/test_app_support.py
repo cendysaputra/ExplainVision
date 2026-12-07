@@ -101,6 +101,9 @@ def test_report_json_and_figure_png_are_ready_to_download():
     assert data["image"] == "x.png" and data["model"] == "tiny"
     assert list(data["methods"]) == ["gradcam"]
     assert figure_png(report, colormap="turbo", alpha=0.5).startswith(b"\x89PNG")
+    outlined = figure_png(report, colormap="turbo", alpha=0.5, outline_top=0.2)
+    assert outlined.startswith(b"\x89PNG")
+    assert outlined != figure_png(report, colormap="turbo", alpha=0.5)
 
 
 def test_agreement_rows_cover_each_pair_of_maps_on_the_page():
