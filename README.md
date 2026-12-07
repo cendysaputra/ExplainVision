@@ -169,22 +169,22 @@ It prints the tensors in the file, the SHA-256, and where the config and the fil
 
 ## Results
 
-Results will be reported here after evaluation. This repository has not measured classification accuracy or any explanation score, so none is stated.
+No results yet. No run in `eval/runs/` has been committed, so this README states no accuracy and no explanation score.
 
-Every number that later appears in this file will come from a script in `eval/` that was actually run. The run will save its log and a metrics JSON file, and that file will record the model and the config versions. A number that was not produced that way will not be added. That includes an estimate, a partial run, a score remembered from another project, and a vendor figure presented as a measurement made here.
+Every number that later appears in this file will come from a script in `eval/` that was actually run. The run saves its log and a metrics JSON file, and that file records the model and the config versions. A number that was not produced that way will not be added. That includes an estimate, a partial run, a score remembered from another project, and a vendor figure presented as a measurement made here.
 
-The evaluation will compute deletion AUC, insertion AUC, the model-parameter randomization sanity check of Adebayo et al. (2018), and runtime per method. A pointing-game localization score is optional, and only where a ground-truth region exists. Definitions, citations, and the rule for a reportable run are in [PLAN.md](PLAN.md#evaluation-plan).
+`eval/run_explanations.py` computes deletion AUC, insertion AUC, the model-parameter randomization sanity check of Adebayo et al. (2018), and runtime per method. The pointing game is implemented and recorded as not run, because neither CIFAR-10 nor the ImageNet classification split ships ground-truth regions. Definitions, citations, and the rule for a reportable run are in [PLAN.md](PLAN.md#evaluation-plan) and [eval/README.md](eval/README.md).
 
 ## Roadmap
 
-The work is sequenced in [PLAN.md](PLAN.md#milestones). Checked items there are already in the repository. The rest is ahead.
+The work is sequenced in [PLAN.md](PLAN.md#milestones). Checked items there are in the repository.
 
-1. **Skeleton.** Package layout, pinned dependencies, the MIT license file, and a gitignore for data and checkpoints.
-2. **Models.** Load the pinned VisionClassify CIFAR-10 CNN and the torchvision ImageNet models, with one preprocessing path per checkpoint.
-3. **Explainers.** Grad-CAM, Grad-CAM++, Score-CAM, Integrated Gradients, and saliency behind one heatmap interface. LIME and SHAP after those work.
-4. **Evaluation.** Deletion and insertion, the randomization sanity check, runtime, and a failure-gallery manifest.
-5. **Streamlit.** Upload, top-k, side-by-side overlays, and the failure gallery, calling the same code as `eval/`.
-6. **Write-up.** Fill in Results from the metrics files only.
+1. **Skeleton.** Done: package layout, pinned dependency ranges, the MIT license file, CI on three operating systems.
+2. **Models.** Done for the torchvision ImageNet models. The CIFAR-10 CNN loader is in place and waits for the pinned weight file.
+3. **Explainers.** Done: Grad-CAM, Grad-CAM++, Score-CAM, Integrated Gradients and saliency behind one heatmap interface, plus optional LIME and SHAP.
+4. **Evaluation.** Done: deletion and insertion, the randomization sanity check, runtime, run directories, and the failure-gallery manifest.
+5. **Streamlit.** Done: upload, top-k, raw maps beside overlays, the failure gallery and the footer, calling the same code as `eval/`.
+6. **Write-up.** Next: run the CIFAR-10 CNN evaluation once the checkpoint is pinned, then fill in Results from the metrics files only.
 
 ## Related projects
 
