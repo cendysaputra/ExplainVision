@@ -144,7 +144,7 @@ explainvision explain photo.jpg --config configs/resnet50.yaml --out explanation
 explainvision explain photo.jpg --config configs/efficientnet.yaml --methods gradcam integrated_gradients
 explainvision explain photo.jpg --config configs/convnext.yaml   # also mobilenet_v3.yaml
 explainvision explain photo.jpg --json summary.json --save-maps maps/   # top-k and timings as JSON, maps as .npy
-explainvision batch my_photos/ --config configs/resnet50.yaml --out-dir explanations/   # a figure and JSON per image
+explainvision batch my_photos/ --config configs/resnet50.yaml --out-dir explanations/   # a figure and JSON per image, and index.html to browse them
 explainvision score photo.jpg --config configs/resnet50.yaml   # deletion and insertion AUC on this one image
 explainvision score photo.jpg --noise 5   # plus how far each map moves under small input noise
 explainvision classes photo.jpg --method gradcam --top 3   # does the map move with the class?
