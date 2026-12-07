@@ -52,6 +52,12 @@ the predicted class otherwise. Each method's score is under
 `methods.<name>.pointing_game`, with the images that had no region counted
 separately. `eval.pointing_tolerance` grows each region by that many pixels.
 
+`method_agreement` compares the methods with each other on the same image
+and the predicted class: the mean Spearman rank correlation over all pixels,
+and the mean intersection over union of each map's top 10% of pixels, for
+every pair. `figures/method_agreement.png` draws both as matrices. Agreement
+describes the maps; two methods can agree and both be wrong.
+
 `agreement_on_image_list` is top-1 agreement with the labels on the images
 the run used. It is context for that list, not a test-set accuracy.
 
