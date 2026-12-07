@@ -71,3 +71,9 @@ addopts = "-q"
 markers = [
     "pretrained: needs torchvision pretrained weights downloaded from the internet",
 ]
+
+# The metric code is what a reported number rests on, so it must be fully typed.
+[[tool.mypy.overrides]]
+module = ["explainvision.metrics.*", "explainvision.report", "explainvision.regions"]
+disallow_untyped_defs = true
+disallow_incomplete_defs = true
