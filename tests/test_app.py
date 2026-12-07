@@ -85,6 +85,8 @@ def test_a_report_shows_inputs_bars_and_two_images_per_method():
     assert at.subheader[0].value.startswith("Explaining: ")
     markdown = " ".join(m.value for m in at.markdown)
     assert "Grad-CAM" in markdown and "Saliency" in markdown and "Eigen-CAM" in markdown
+    assert at.expander[0].label == "How much do the methods agree?"
+    assert len(at.table) == 1
     labels = [b.label for b in at.get("download_button")]
     assert labels == ["Download figure (PNG)", "Download summary (JSON)"]
 

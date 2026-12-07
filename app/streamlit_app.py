@@ -19,6 +19,7 @@ import matplotlib.pyplot as plt  # noqa: E402
 import streamlit as st  # noqa: E402
 
 from explainvision.app_support import (  # noqa: E402
+    agreement_rows,
     discover_configs,
     figure_png,
     footer_text,
@@ -109,6 +110,13 @@ def show_report(report, image, preprocessing: str, colormap: str, alpha: float) 
     cols[2].pyplot(_top_k_chart(report.predictions))
     st.subheader(f"Explaining: {report.class_label}")
     _method_rows(report, colormap, alpha)
+    if len(report.explanations) > 1:
+        with st.expander("How much do the methods agree?"):
+            st.table(agreement_rows(report))
+            st.caption(
+                "Spearman compares the whole pixel ranking; IoU compares the top 10% of each "
+                "map. Agreement describes the maps; two methods can agree and both be wrong."
+            )
 
 
 def show_downloads(
