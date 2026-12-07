@@ -85,3 +85,6 @@ All notable changes to ExplainVision are listed here. The format follows
   classes of an image, to see whether the map moves with the class.
 - The page can draw one method across the top three classes of the uploaded
   image.
+- Seeded 95% bootstrap intervals for every AUC mean, shown in the results
+  table, and `paired_comparison`: per pair of methods, on how many images each
+  one had the better deletion or insertion curve.
