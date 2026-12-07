@@ -88,3 +88,6 @@ All notable changes to ExplainVision are listed here. The format follows
 - Seeded 95% bootstrap intervals for every AUC mean, shown in the results
   table, and `paired_comparison`: per pair of methods, on how many images each
   one had the better deletion or insertion curve.
+- Map concentration per method in every run: mean Gini coefficient,
+  normalized entropy and top-10% mass, described as readability, not
+  faithfulness.

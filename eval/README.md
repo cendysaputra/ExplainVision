@@ -58,6 +58,11 @@ seeded by `eval.seed`). A wide interval says the image list is too short to
 rank the methods. `paired_comparison` counts, for each pair of methods, on how
 many images each one had the better curve.
 
+`methods.<name>.concentration` describes how peaked the maps are: the mean
+Gini coefficient (0 flat, near 1 one pixel), the mean normalized entropy (1
+flat) and the mean share of the map's mass in its top 10% of pixels. A
+concentrated map is easier to read, not more faithful.
+
 `method_agreement` compares the methods with each other on the same image
 and the predicted class: the mean Spearman rank correlation over all pixels,
 and the mean intersection over union of each map's top 10% of pixels, for
