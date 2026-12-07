@@ -37,7 +37,7 @@ def test_git_clean_and_dirty(tmp_path):
 
 
 def test_device_description_names_the_device():
-    assert device_description().split(":")[0] in {"cpu", "cuda"}
+    assert device_description().split(":")[0] in {"cpu", "cuda", "mps"}
 
 
 def test_device_description_names_the_cpu():
