@@ -3,6 +3,7 @@
 explainvision explain photo.jpg --config configs/resnet50.yaml --out cmp.png
 explainvision layers --config configs/resnet50.yaml
 explainvision check
+explainvision app
 """
 
 from __future__ import annotations
@@ -39,7 +40,41 @@ def build_parser() -> argparse.ArgumentParser:
     layers.add_argument("--config", type=Path, default=Path("configs/resnet50.yaml"))
 
     sub.add_parser("check", help="report the installed libraries")
+
+    app = sub.add_parser("app", help="open the Streamlit demo page")
+    app.add_argument("--port", type=int, help="port for the local server")
     return parser
+
+
+def app_script() -> Path:
+    """``app/streamlit_app.py`` in the source checkout this package runs from."""
+    return Path(__file__).resolve().parents[2] / "app" / "streamlit_app.py"
+
+
+def app_command(port: int | None = None) -> list[str]:
+    command = [sys.executable, "-m", "streamlit", "run", str(app_script())]
+    if port is not None:
+        command += ["--server.port", str(port)]
+    return command
+
+
+def _cmd_app(args: argparse.Namespace) -> int:
+    import importlib.util
+    import subprocess
+
+    if importlib.util.find_spec("streamlit") is None:
+        print(
+            'explainvision: Streamlit is not installed; run pip install -e ".[app]"',
+            file=sys.stderr,
+        )
+        return 2
+    if not app_script().is_file():
+        print(
+            f"explainvision: the app runs from a source checkout; {app_script()} is not there",
+            file=sys.stderr,
+        )
+        return 2
+    return subprocess.call(app_command(args.port))
 
 
 def _cmd_explain(args: argparse.Namespace) -> int:
@@ -110,6 +145,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             return _cmd_layers(args)
         if args.command == "check":
             return _cmd_check()
+        if args.command == "app":
+            return _cmd_app(args)
     except (ConfigError, FileNotFoundError, ValueError) as exc:
         print(f"explainvision: {exc}", file=sys.stderr)
         return 2

@@ -67,3 +67,15 @@ def test_layers_marks_the_default(configs_dir, capsys):
 def test_check_lists_versions(capsys):
     assert main(["check"]) == 0
     assert "torch" in capsys.readouterr().out
+
+
+def test_app_command_points_streamlit_at_the_page():
+    import sys
+
+    from explainvision.cli import app_command, app_script
+
+    assert app_script().name == "streamlit_app.py"
+    assert app_script().is_file()
+    command = app_command(8600)
+    assert command[:4] == [sys.executable, "-m", "streamlit", "run"]
+    assert command[-2:] == ["--server.port", "8600"]
