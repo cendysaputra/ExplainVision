@@ -126,3 +126,33 @@ def test_comparison_refuses_unreportable_runs_unless_drafted():
     with pytest.raises(NotReportableError, match="r1"):
         comparison_table(runs)
     assert comparison_table(runs, allow_draft=True).startswith("**DRAFT")
+
+
+def test_sensitivity_table_lists_each_scored_method_and_says_what_it_is_not():
+    from explainvision.report import sensitivity_table
+
+    block = {
+        "images": 3,
+        "radius": 0.02,
+        "samples": 5,
+        "mean_max_change": 0.25,
+        "mean_max_change_ci95": [0.2, 0.3],
+    }
+    metrics = {
+        "methods": {
+            "gradcam": {"max_sensitivity": block},
+            "saliency": {"max_sensitivity": None},
+        }
+    }
+    table = sensitivity_table(metrics)
+    assert "| Grad-CAM | 0.250 [0.200, 0.300] | 3 |" in table
+    assert "Saliency" not in table
+    assert "copied 5 times" in table
+    assert "not a faithful one" in table
+
+
+def test_sensitivity_table_is_empty_when_the_run_did_not_score_it():
+    from explainvision.report import sensitivity_table
+
+    assert sensitivity_table({}) == ""
+    assert sensitivity_table({"methods": {"gradcam": {"max_sensitivity": None}}}) == ""

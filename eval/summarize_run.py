@@ -14,7 +14,13 @@ import argparse
 import sys
 from pathlib import Path
 
-from explainvision.report import NotReportableError, agreement_table, load_metrics, results_table
+from explainvision.report import (
+    NotReportableError,
+    agreement_table,
+    load_metrics,
+    results_table,
+    sensitivity_table,
+)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -25,10 +31,10 @@ def main(argv: list[str] | None = None) -> int:
     try:
         metrics = load_metrics(args.run_dir)
         print(results_table(metrics, args.run_dir.as_posix(), allow_draft=args.draft), end="")
-        agreement = agreement_table(metrics)
-        if agreement:
-            print()
-            print(agreement, end="")
+        for table in (agreement_table(metrics), sensitivity_table(metrics)):
+            if table:
+                print()
+                print(table, end="")
     except (FileNotFoundError, NotReportableError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2

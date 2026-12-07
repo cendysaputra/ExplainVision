@@ -57,6 +57,8 @@ class Overrides:
     regions: str | None = None
     #: The seed for sampling, randomization and bootstrap, instead of ``eval.seed``.
     seed: int | None = None
+    #: Images scored for max-sensitivity, instead of ``eval.sensitivity_images``.
+    sensitivity_images: int | None = None
 
 
 def resolve_config(cfg: Config, overrides: Overrides) -> Config:
@@ -73,6 +75,10 @@ def resolve_config(cfg: Config, overrides: Overrides) -> Config:
         evaluation = replace(evaluation, regions=overrides.regions)
     if overrides.seed is not None:
         evaluation = replace(evaluation, seed=overrides.seed)
+    if overrides.sensitivity_images is not None:
+        if overrides.sensitivity_images < 0:
+            raise ValueError("--sensitivity-images cannot be negative")
+        evaluation = replace(evaluation, sensitivity_images=overrides.sensitivity_images)
     if overrides.checkpoint:
         model = replace(model, checkpoint=overrides.checkpoint)
     return replace(cfg, model=model, explain=explain, eval=evaluation)

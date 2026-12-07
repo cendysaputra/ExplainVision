@@ -195,6 +195,26 @@ def test_score_prints_both_areas_per_method(tmp_path, configs_dir, capsys):
     assert "lower is better" in out
 
 
+def test_score_adds_max_sensitivity_when_asked(tmp_path, configs_dir, capsys):
+    args = [
+        "score",
+        str(_image(tmp_path)),
+        "--config",
+        str(configs_dir / "cifar10_cnn.yaml"),
+        "--checkpoint",
+        str(_checkpoint(tmp_path, configs_dir)),
+        "--methods",
+        "saliency",
+    ]
+    assert main([*args, "--noise", "2"]) == 0
+    out = capsys.readouterr().out
+    row = next(line.split() for line in out.splitlines() if line.startswith("saliency"))
+    assert len(row) == 4 and float(row[3]) >= 0.0
+    assert "max-sensitivity" in out and "not the same as more faithful" in out
+    assert main([*args, "--noise", "-1"]) == 2
+    assert "--noise" in capsys.readouterr().err
+
+
 def test_classes_draws_one_panel_per_top_class(tmp_path, configs_dir, capsys):
     out = tmp_path / "classes.png"
     code = main(

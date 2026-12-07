@@ -139,6 +139,9 @@ def test_eval_folder_needs_a_directory():
         ("deletion_fill", "black"),
         ("warmup", -1),
         ("pointing_tolerance", -2),
+        ("sensitivity_images", -1),
+        ("sensitivity_radius", 0),
+        ("sensitivity_samples", 0),
     ],
 )
 def test_eval_rejects_bad_values(field, value):
@@ -154,3 +157,18 @@ def test_eval_regions_are_off_unless_a_file_is_named():
     assert EvalConfig.from_dict(None).regions is None
     cfg = EvalConfig.from_dict({"regions": "data/boxes.json", "pointing_tolerance": 3})
     assert cfg.regions == "data/boxes.json" and cfg.pointing_tolerance == 3
+
+
+def test_eval_max_sensitivity_is_off_by_default():
+    from explainvision.config import EvalConfig
+
+    default = EvalConfig.from_dict(None)
+    assert default.sensitivity_images == 0
+    cfg = EvalConfig.from_dict(
+        {"sensitivity_images": 4, "sensitivity_radius": 0.05, "sensitivity_samples": 3}
+    )
+    assert (cfg.sensitivity_images, cfg.sensitivity_radius, cfg.sensitivity_samples) == (
+        4,
+        0.05,
+        3,
+    )

@@ -172,6 +172,12 @@ The pointing game (Zhang et al., 2016) is optional, and only where a ground-trut
 
 CIFAR-10 does not ship regions. The ImageNet classification split used to train these classifiers does not either. Until a set with boxes or masks is actually evaluated, the pointing game is recorded as not run. A number from a paper that used a different dataset is not a substitute, and it is not written into the README as an ExplainVision score.
 
+### Max-sensitivity
+
+Max-sensitivity (Yeh et al., 2019) is optional and off by default. For a few images it adds small uniform noise to the model input several times, recomputes the map for the same class, and records the worst relative change of the normalized map. The radius is a fraction of the input's standard deviation, so it means the same thing for every checkpoint's normalization. The config records the image count, the radius and the number of noisy copies.
+
+A low value says the map is steady, not that it is faithful. A map that ignores the input entirely scores zero. The number is read beside the deletion, insertion and randomization results and is never used alone to rank methods.
+
 ### Runtime
 
 Runtime is wall-clock time per image, batch size one, on one device, after a short warmup that is not included in the measurement. Every method in the comparison sees the same image list. The JSON stores the per-image times, the median, and a simple spread, plus the device string. Score-CAM, LIME, and KernelSHAP are expected to be slower for the reasons in the comparison table. That expectation is not a number, and it is not quoted as one.

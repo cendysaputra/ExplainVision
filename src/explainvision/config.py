@@ -197,6 +197,12 @@ class EvalConfig:
     regions: str | None = None
     #: Pixels a region grows by before the peak is tested against it.
     pointing_tolerance: int = 0
+    #: Images scored for max-sensitivity; 0 turns the metric off.
+    sensitivity_images: int = 0
+    #: Noise half-width as a fraction of the model input's standard deviation.
+    sensitivity_radius: float = 0.02
+    #: Noisy copies per image.
+    sensitivity_samples: int = 5
 
     @classmethod
     def from_dict(cls, data: dict[str, Any] | None) -> EvalConfig:
@@ -235,6 +241,15 @@ class EvalConfig:
         tolerance = int(data.get("pointing_tolerance", defaults.pointing_tolerance))
         if tolerance < 0:
             raise ConfigError(f"{where}.pointing_tolerance cannot be negative")
+        sensitivity_images = int(data.get("sensitivity_images", defaults.sensitivity_images))
+        if sensitivity_images < 0:
+            raise ConfigError(f"{where}.sensitivity_images cannot be negative")
+        radius = float(data.get("sensitivity_radius", defaults.sensitivity_radius))
+        if radius <= 0:
+            raise ConfigError(f"{where}.sensitivity_radius must be positive")
+        samples = int(data.get("sensitivity_samples", defaults.sensitivity_samples))
+        if samples < 1:
+            raise ConfigError(f"{where}.sensitivity_samples must be at least 1")
         regions = data.get("regions")
         return cls(
             images=images,
@@ -248,6 +263,9 @@ class EvalConfig:
             randomization_images=counts["randomization_images"],
             regions=str(regions) if regions else None,
             pointing_tolerance=tolerance,
+            sensitivity_images=sensitivity_images,
+            sensitivity_radius=radius,
+            sensitivity_samples=samples,
         )
 
 

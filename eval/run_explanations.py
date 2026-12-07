@@ -36,6 +36,11 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--image-dir", help="evaluate the images in this folder instead")
     parser.add_argument("--regions", help="JSON boxes per image id, for the pointing game")
     parser.add_argument("--seed", type=int, help="override eval.seed")
+    parser.add_argument(
+        "--sensitivity-images",
+        type=int,
+        help="override eval.sensitivity_images; 0 turns max-sensitivity off",
+    )
     parser.add_argument("--device", default="cpu", choices=DEVICE_CHOICES, help="auto picks a GPU")
     return parser
 
@@ -49,6 +54,7 @@ def main(argv: list[str] | None = None) -> int:
         image_dir=args.image_dir,
         regions=args.regions,
         seed=args.seed,
+        sensitivity_images=args.sensitivity_images,
     )
     try:
         run_dir = execute(

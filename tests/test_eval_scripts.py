@@ -95,3 +95,28 @@ def test_compare_runs_reads_each_run_directory(tmp_path, capsys):
     assert "model-a" in out and "model-b" in out
     assert "| Saliency | 0.300 / n/a | 0.300 / n/a |" in out
     assert module.main([str(tmp_path / "missing")]) == 2
+
+
+def test_summarize_run_prints_the_sensitivity_table_when_the_run_has_one(tmp_path, capsys):
+    import json
+
+    module = _load("summarize_run")
+    block = {"images": 2, "radius": 0.02, "samples": 3, "mean_max_change": 0.4}
+    (tmp_path / "metrics.json").write_text(
+        json.dumps(
+            {
+                "run_id": "r",
+                "reportable": True,
+                "methods": {
+                    "saliency": {
+                        "predicted_class": {},
+                        "max_sensitivity": block,
+                    }
+                },
+            }
+        )
+    )
+    assert module.main([str(tmp_path)]) == 0
+    out = capsys.readouterr().out
+    assert "lower is steadier" in out
+    assert "| Saliency | 0.400 | 2 |" in out
