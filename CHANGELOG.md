@@ -60,3 +60,6 @@ All notable changes to ExplainVision are listed here. The format follows
   where it misleads.
 - `--json` and `--save-maps` on `explainvision explain`: a JSON summary of
   the predictions and each method, and every heatmap and raw map as `.npy`.
+- `explainvision batch`, which explains every image in a folder into one
+  figure and one JSON summary each, plus an `index.json` that also lists the
+  images that failed.

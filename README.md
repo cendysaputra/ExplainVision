@@ -110,7 +110,8 @@ ExplainVision/
 │   ├── utils/                    # images, preprocessing, overlays, manifests, environment
 │   ├── pipeline.py               # explain_image: the one path the CLI, app and eval share
 │   ├── evaluation.py, runner.py  # the evaluation run behind eval/run_explanations.py
-│   └── cli.py                    # explainvision explain | layers | check | app
+│   ├── batch.py                  # explain every image in a folder
+│   └── cli.py                    # explainvision explain | batch | layers | check | app
 ├── eval/                         # scripts that write logs, metrics JSON and manifests
 │   ├── runs/                     # one directory per run worth keeping
 │   └── manifests/                # failure-gallery manifests
@@ -140,6 +141,7 @@ Explain one image from the command line. The first run downloads the torchvision
 explainvision explain photo.jpg --config configs/resnet50.yaml --out explanation.png
 explainvision explain photo.jpg --config configs/efficientnet.yaml --methods gradcam integrated_gradients
 explainvision explain photo.jpg --json summary.json --save-maps maps/   # top-k and timings as JSON, maps as .npy
+explainvision batch my_photos/ --config configs/resnet50.yaml --out-dir explanations/   # a figure and JSON per image
 explainvision layers --config configs/resnet50.yaml   # layers a CAM method can read
 ```
 
