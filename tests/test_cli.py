@@ -50,6 +50,8 @@ def test_explain_writes_a_figure(tmp_path, configs_dir, capsys):
     assert "explaining class" in text
     assert "gradcam" in text and "8x8 map" in text
     assert "saliency" in text and "32x32 map" in text
+    assert "agreement (Spearman" in text
+    assert "gradcam / saliency:" in text
 
 
 def test_explain_without_a_checkpoint_says_so(tmp_path, configs_dir, capsys):

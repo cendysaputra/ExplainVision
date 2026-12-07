@@ -132,6 +132,14 @@ def _cmd_explain(args: argparse.Namespace) -> int:
         print(f"  {name:22s} {h}x{w} map, {explanation.seconds:.2f} s")
     for name, message in report.errors.items():
         print(f"  {name:22s} failed: {message}", file=sys.stderr)
+    if len(report.explanations) > 1:
+        from explainvision.metrics.agreement import pairwise_agreement
+
+        heatmaps = {name: e.heatmap for name, e in report.explanations.items()}
+        print("agreement (Spearman, IoU of the top 10% of pixels):")
+        for pair in pairwise_agreement(heatmaps):
+            rho = "n/a" if pair.to_dict()["spearman"] is None else f"{pair.spearman:+.2f}"
+            print(f"  {pair.first} / {pair.second}: {rho}, {pair.top_iou:.2f}")
     fig = comparison_figure(report, alpha=explain_cfg.alpha, colormap=explain_cfg.colormap)
     print(f"saved {save_figure(fig, args.out)}")
     if args.json:
