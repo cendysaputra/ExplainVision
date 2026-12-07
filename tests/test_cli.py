@@ -113,3 +113,43 @@ def test_explain_can_write_json_and_maps(tmp_path, configs_dir, capsys):
     assert data["methods"]["gradcam"]["grid"] == [8, 8]
     assert sorted(p.name for p in maps.iterdir()) == ["gradcam_heatmap.npy", "gradcam_raw.npy"]
     assert "saved 2 map files" in capsys.readouterr().out
+
+
+def test_batch_explains_a_folder(tmp_path, configs_dir, capsys):
+    folder = tmp_path / "photos"
+    folder.mkdir()
+    _image(folder)
+    out = tmp_path / "explained"
+    code = main(
+        [
+            "batch",
+            str(folder),
+            "--config",
+            str(configs_dir / "cifar10_cnn.yaml"),
+            "--checkpoint",
+            str(_checkpoint(tmp_path, configs_dir)),
+            "--methods",
+            "gradcam",
+            "--out-dir",
+            str(out),
+        ]
+    )
+    assert code == 0
+    assert (out / "photo.png").is_file() and (out / "index.json").is_file()
+    assert "explained 1 images" in capsys.readouterr().out
+
+
+def test_batch_on_an_empty_folder_exits_2(tmp_path, configs_dir, capsys):
+    (tmp_path / "empty").mkdir()
+    code = main(
+        [
+            "batch",
+            str(tmp_path / "empty"),
+            "--config",
+            str(configs_dir / "cifar10_cnn.yaml"),
+            "--checkpoint",
+            str(_checkpoint(tmp_path, configs_dir)),
+        ]
+    )
+    assert code == 2
+    assert "no PNG" in capsys.readouterr().err
