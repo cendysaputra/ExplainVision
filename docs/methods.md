@@ -18,7 +18,7 @@ confident predictions and would make a sure prediction look unexplained.
 | `gradcampp` | Grad-CAM++ (Chattopadhay et al., 2018) | same as Grad-CAM | same as Grad-CAM | Higher-order gradient terms weight locations, which helps when several instances of a class appear. |
 | `scorecam` | Score-CAM (Wang et al., 2020) | target-layer activations, no gradient | one forward pass per channel of the layer, batched by `scorecam_batch_size` | Each upsampled channel masks the input and the logit of the masked image is its weight. Slow on wide layers (2048 channels in ResNet-50 `layer4`). |
 | `integrated_gradients` | Integrated Gradients (Sundararajan et al., 2017) | input pixels | `ig_steps` forward and backward passes | Baseline is `zeros` (the dataset mean after normalization) or `blur`. The convergence delta is kept in the notes. The target layer does not apply. |
-| `saliency` | Vanilla gradient (Simonyan et al., 2014) | input pixels | one backward pass | The maximum absolute gradient over the colour channels. Noisy, and a useful floor for the comparison. |
+| `saliency` | Saliency, the vanilla gradient (Simonyan et al., 2014) | input pixels | one backward pass | The maximum absolute gradient over the colour channels. Noisy, and a useful floor for the comparison. |
 
 ## Extra CAM variants (off by default)
 

@@ -40,3 +40,7 @@ Thumbs.db
 
 # Streamlit local secrets
 .streamlit/secrets.toml
+
+# Default outputs of explainvision explain and explainvision batch
+/explanation.png
+/explanations/

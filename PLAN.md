@@ -236,7 +236,7 @@ ExplainVision/
 ├── docs/
 │   ├── pipeline.svg                  # static pipeline figure
 │   └── pipeline.png
-├── configs/                          # cifar10_cnn.yaml, resnet50.yaml, efficientnet.yaml
+├── configs/                          # cifar10_cnn, resnet50, efficientnet, mobilenet_v3, convnext
 ├── data/                             # CIFAR-10 and local images (gitignored)
 ├── notebooks/                        # one image, several maps; not a source of README numbers
 ├── src/explainvision/

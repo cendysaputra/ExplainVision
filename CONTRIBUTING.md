@@ -24,6 +24,10 @@ pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
 make check      # ruff, mypy and the unit tests
 ```
 
+To run ruff on every commit, `pip install pre-commit && pre-commit install`;
+the hooks in `.pre-commit-config.yaml` call the ruff already in your
+environment.
+
 The unit tests build tiny random networks and never download weights. Tests
 that need torchvision's pretrained weights carry the `pretrained` marker and
 run with `pytest -m pretrained`.

@@ -63,3 +63,4 @@ def test_an_empty_folder_says_so(tmp_path):
     (tmp_path / "empty").mkdir()
     with pytest.raises(DatasetMissingError, match="no PNG"):
         explain_folder(tiny_loaded(), tmp_path / "empty", tmp_path / "out", cfg=FAST)
+    assert not (tmp_path / "out").exists()

@@ -16,7 +16,7 @@ from explainvision.predict import top_k
 pytestmark = pytest.mark.pretrained
 
 
-@pytest.mark.parametrize("name", ["resnet50", "efficientnet"])
+@pytest.mark.parametrize("name", ["resnet50", "efficientnet", "mobilenet_v3", "convnext"])
 def test_pretrained_model_scores_an_image(name, configs_dir):
     loaded = load_model(load_config(configs_dir / f"{name}.yaml").model)
     assert "random init" not in loaded.checkpoint_id

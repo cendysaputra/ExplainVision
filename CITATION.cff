@@ -1,0 +1,16 @@
+cff-version: 1.2.0
+message: "If you use ExplainVision in your work, please cite it as below."
+title: "ExplainVision: comparing explanation heatmaps for image classifiers"
+type: software
+authors:
+  - given-names: Cendy
+    family-names: Saputra
+repository-code: "https://github.com/cendysaputra/ExplainVision"
+license: MIT
+keywords:
+  - explainable AI
+  - Grad-CAM
+  - integrated gradients
+  - saliency maps
+  - image classification
+  - PyTorch

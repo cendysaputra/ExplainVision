@@ -6,7 +6,7 @@ from explainvision.models.layers import require_spatial_layer
 from explainvision.models.torchvision_models import load_torchvision_model, resolve_weights
 
 
-@pytest.mark.parametrize("name", ["resnet50", "efficientnet"])
+@pytest.mark.parametrize("name", ["resnet50", "efficientnet", "mobilenet_v3", "convnext"])
 def test_random_init_model_has_imagenet_labels_and_a_grid(name, configs_dir):
     cfg = load_config(configs_dir / f"{name}.yaml").model
     loaded = load_torchvision_model(cfg, pretrained=False)
@@ -23,3 +23,13 @@ def test_random_init_model_has_imagenet_labels_and_a_grid(name, configs_dir):
 def test_unknown_weights_name_is_a_config_error():
     with pytest.raises(ConfigError, match="no weights"):
         resolve_weights("ResNet50_Weights.NOPE")
+
+
+@pytest.mark.parametrize("name", ["resnet50", "efficientnet", "mobilenet_v3", "convnext"])
+def test_every_randomization_stage_names_a_module(name, configs_dir):
+    from explainvision.models.layers import get_module
+
+    cfg = load_config(configs_dir / f"{name}.yaml").model
+    loaded = load_torchvision_model(cfg, pretrained=False)
+    for stage in cfg.randomization_stages:
+        get_module(loaded.model, stage)
