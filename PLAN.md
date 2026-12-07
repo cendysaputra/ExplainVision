@@ -262,9 +262,9 @@ Checked tasks are done in this repository. A later phase starts when the previou
 - [x] Write README.md, with the pipeline figure and a Results section that states no scores yet.
 - [x] Write this plan.
 - [x] Add `docs/pipeline.svg` and `docs/pipeline.png`.
-- [ ] Add the package layout under `src/explainvision/` and an install file (`pyproject.toml` or `requirements.txt`) that pins the planned runtime.
-- [ ] Add a `.gitignore` for virtual environments, `data/`, checkpoints, and run artifacts that are not metrics.
-- [ ] Add the MIT `LICENSE` file.
+- [x] Add the package layout under `src/explainvision/` and an install file (`pyproject.toml` or `requirements.txt`) that pins the planned runtime.
+- [x] Add a `.gitignore` for virtual environments, `data/`, checkpoints, and run artifacts that are not metrics.
+- [x] Add the MIT `LICENSE` file.
 
 ### Phase 1 — Models and data
 
