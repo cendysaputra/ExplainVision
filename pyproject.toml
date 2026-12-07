@@ -34,7 +34,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-app = ["streamlit>=1.30,<2"]
+app = ["streamlit>=1.50,<2"]
 dev = ["pytest>=7.4", "ruff>=0.4", "mypy>=1.8", "types-PyYAML"]
 
 [project.urls]
