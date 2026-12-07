@@ -38,3 +38,16 @@ def test_core_methods_run_on_the_tiny_model(name):
     result = build_explainer(name, cfg).explain(tiny_model(), tiny_batch(), 0, "features.3")
     assert result.heatmap.shape == (16, 16)
     assert result.method == name
+
+
+def test_extra_cams_are_listed_but_off_by_default():
+    from explainvision.config import EXTRA_CAM_METHODS
+    from explainvision.explainers import is_extra_cam
+
+    assert set(EXTRA_CAM_METHODS).isdisjoint(ExplainConfig().methods)
+    cfg = ExplainConfig.from_dict({"methods": ["gradcam", "layercam", "eigencam"]})
+    built = build_explainers(cfg)
+    assert list(built) == ["gradcam", "layercam", "eigencam"]
+    assert all(is_extra_cam(n) for n in ("xgradcam", "hirescam", "layercam", "eigencam"))
+    assert not is_extra_cam("gradcam") and not is_optional("layercam")
+    assert all(built[n].uses_layer for n in built)
