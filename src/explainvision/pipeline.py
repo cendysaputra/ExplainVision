@@ -61,6 +61,33 @@ class ImageReport:
         }
 
 
+def explain_classes(
+    loaded: LoadedModel,
+    image: Image.Image,
+    explainer: Explainer,
+    *,
+    top: int = 3,
+    layer: str | None = None,
+) -> list[ImageReport]:
+    """One report per class among the ``top`` predictions, all with the same method.
+
+    A class-discriminative method should move between classes; a map that
+    stays put says the method, not the class, decides where it looks.
+    """
+    first = explain_image(loaded, image, explainers={}, k=top)
+    return [
+        explain_image(
+            loaded,
+            image,
+            explainers={explainer.name: explainer},
+            class_index=p.index,
+            layer=layer,
+            k=top,
+        )
+        for p in first.predictions
+    ]
+
+
 def save_maps(report: ImageReport, directory: Path) -> list[Path]:
     """Write each method's heatmap and raw map as ``.npy`` files in ``directory``.
 
