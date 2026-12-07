@@ -196,3 +196,28 @@ def load_cifar_cnn(
         config=cfg,
         checkpoint_id=checkpoint_id,
     )
+
+
+def describe_checkpoint(path: str | Path) -> list[tuple[str, tuple[int, ...]]]:
+    """Tensor names and shapes in a weight file, in file order."""
+    payload = torch.load(Path(path), map_location="cpu", weights_only=True)
+    state = _state_dict_from(payload)
+    return [(k.removeprefix("module."), tuple(v.shape)) for k, v in state.items()]
+
+
+def compare_with_config(path: str | Path, cfg: ModelConfig) -> list[str]:
+    """Differences between a weight file and the network a config describes.
+
+    An empty list means ``strict=True`` loading will succeed.
+    """
+    expected = {k: tuple(v.shape) for k, v in build_network(cfg).state_dict().items()}
+    found = dict(describe_checkpoint(path))
+    problems: list[str] = []
+    for key in expected.keys() - found.keys():
+        problems.append(f"missing from checkpoint: {key} {expected[key]}")
+    for key in found.keys() - expected.keys():
+        problems.append(f"not in the configured network: {key} {found[key]}")
+    for key in expected.keys() & found.keys():
+        if expected[key] != found[key]:
+            problems.append(f"shape differs for {key}: config {expected[key]}, file {found[key]}")
+    return sorted(problems)
