@@ -193,3 +193,43 @@ def test_score_prints_both_areas_per_method(tmp_path, configs_dir, capsys):
     for row in rows:
         assert 0.0 <= float(row[1]) <= 1.0 and 0.0 <= float(row[2]) <= 1.0
     assert "lower is better" in out
+
+
+def test_classes_draws_one_panel_per_top_class(tmp_path, configs_dir, capsys):
+    out = tmp_path / "classes.png"
+    code = main(
+        [
+            "classes",
+            str(_image(tmp_path)),
+            "--config",
+            str(configs_dir / "cifar10_cnn.yaml"),
+            "--checkpoint",
+            str(_checkpoint(tmp_path, configs_dir)),
+            "--top",
+            "2",
+            "--out",
+            str(out),
+        ]
+    )
+    assert code == 0
+    assert out.is_file()
+    assert (
+        len([line for line in capsys.readouterr().out.splitlines() if line.startswith("  ")]) == 2
+    )
+
+
+def test_classes_rejects_more_classes_than_the_model_has(tmp_path, configs_dir, capsys):
+    code = main(
+        [
+            "classes",
+            str(_image(tmp_path)),
+            "--config",
+            str(configs_dir / "cifar10_cnn.yaml"),
+            "--checkpoint",
+            str(_checkpoint(tmp_path, configs_dir)),
+            "--top",
+            "11",
+        ]
+    )
+    assert code == 2
+    assert "--top must be between 1 and 10" in capsys.readouterr().err

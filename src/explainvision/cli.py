@@ -4,6 +4,7 @@ explainvision explain photo.jpg --config configs/resnet50.yaml --out cmp.png
 explainvision explain photo.jpg --json summary.json --save-maps maps/
 explainvision batch my_photos/ --config configs/resnet50.yaml --out-dir explanations/
 explainvision score photo.jpg --config configs/resnet50.yaml
+explainvision classes photo.jpg --method gradcam --top 3
 explainvision methods --config configs/resnet50.yaml
 explainvision layers --config configs/resnet50.yaml
 explainvision check
@@ -69,6 +70,18 @@ def build_parser() -> argparse.ArgumentParser:
     score.add_argument("--class", dest="class_index", type=int, help="class index to explain")
     score.add_argument("--checkpoint", type=Path, help="weight file for the CIFAR-10 CNN")
     score.add_argument(
+        "--device", default="cpu", choices=DEVICE_CHOICES, help="where the model runs"
+    )
+
+    classes = sub.add_parser("classes", help="one method for each of the top classes")
+    classes.add_argument("image", type=Path, help="a PNG, JPEG or WEBP file")
+    classes.add_argument("--config", type=Path, default=Path("configs/resnet50.yaml"))
+    classes.add_argument("--method", default="gradcam", choices=ALL_METHODS)
+    classes.add_argument("--top", type=int, default=3, help="how many classes")
+    classes.add_argument("--layer", help="target layer for a CAM method")
+    classes.add_argument("--checkpoint", type=Path, help="weight file for the CIFAR-10 CNN")
+    classes.add_argument("--out", type=Path, default=Path("classes.png"))
+    classes.add_argument(
         "--device", default="cpu", choices=DEVICE_CHOICES, help="where the model runs"
     )
 
@@ -233,6 +246,33 @@ def _cmd_score(args: argparse.Namespace) -> int:
     return 1 if report.errors and not report.explanations else 0
 
 
+def _cmd_classes(args: argparse.Namespace) -> int:
+    from explainvision.explainers import build_explainer
+    from explainvision.figures import class_figure, save_figure
+    from explainvision.models import load_model
+    from explainvision.pipeline import explain_classes
+    from explainvision.utils.device import resolve_device
+    from explainvision.utils.image import load_image
+
+    cfg = load_config(args.config)
+    loaded = load_model(cfg.model, checkpoint=args.checkpoint).to(resolve_device(args.device))
+    if not 1 <= args.top <= loaded.num_classes:
+        raise ValueError(f"--top must be between 1 and {loaded.num_classes}")
+    reports = explain_classes(
+        loaded,
+        load_image(args.image),
+        build_explainer(args.method, cfg.explain),
+        top=args.top,
+        layer=args.layer,
+    )
+    for report in reports:
+        failed = report.errors.get(args.method)
+        print(f"  {report.class_label:30s}" + (f" failed: {failed}" if failed else ""))
+    fig = class_figure(reports, args.method, alpha=cfg.explain.alpha, colormap=cfg.explain.colormap)
+    print(f"saved {save_figure(fig, args.out)}")
+    return 0
+
+
 def _cmd_methods(args: argparse.Namespace) -> int:
     from explainvision.config import CORE_METHODS
     from explainvision.explainers import LABELS, build_explainer, is_extra_cam, is_optional
@@ -286,6 +326,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             return _cmd_batch(args)
         if args.command == "score":
             return _cmd_score(args)
+        if args.command == "classes":
+            return _cmd_classes(args)
         if args.command == "methods":
             return _cmd_methods(args)
         if args.command == "layers":
