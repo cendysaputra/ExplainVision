@@ -61,14 +61,14 @@ def _model_state(config_path: str, checkpoint: str) -> ModelState:
 
 @st.cache_data(show_spinner=False)
 def _layers(config_path: str, checkpoint: str) -> list[str]:
-    state = _model_state(config_path, checkpoint)
-    if not state.ready:
+    loaded = _model_state(config_path, checkpoint).loaded
+    if loaded is None:
         return []
     import torch
 
-    h, w = state.loaded.preprocessor.input_size
-    probe = torch.zeros(1, 3, h, w, device=state.loaded.device)
-    return spatial_layer_names(state.loaded.model, probe)
+    h, w = loaded.preprocessor.input_size
+    probe = torch.zeros(1, 3, h, w, device=loaded.device)
+    return spatial_layer_names(loaded.model, probe)
 
 
 def _top_k_chart(predictions: Sequence[Prediction]) -> Figure:
@@ -224,7 +224,7 @@ def main() -> None:
             )
             or default_layer
         )
-        k_max = state.loaded.num_classes if state.ready else 10
+        k_max = state.loaded.num_classes if state.loaded is not None else 10
         k = st.slider("Top-k", 1, min(k_max, 20), min(5, k_max))
         colormap = (
             st.selectbox(
@@ -242,7 +242,8 @@ def main() -> None:
 
     with explain_tab:
         upload = st.file_uploader("Upload an image", type=["png", "jpg", "jpeg", "webp"])
-        if not state.ready:
+        loaded = state.loaded
+        if loaded is None:
             st.info(state.message)
         elif upload is None:
             st.write("Upload a PNG, JPEG or WEBP image to see the prediction and the maps.")
@@ -254,21 +255,21 @@ def main() -> None:
                 image = None
             if image is not None:
                 explainers = {m: build_explainer(m, cfg.explain) for m in methods}
-                first = explain_image(state.loaded, image, explainers={}, k=k)
+                first = explain_image(loaded, image, explainers={}, k=k)
                 choices = {f"{p.label} ({p.probability:.3f})": p.index for p in first.predictions}
                 picked = st.selectbox("Class to explain", list(choices), index=0) or next(
                     iter(choices)
                 )
                 with st.spinner("Computing heatmaps..."):
                     report = explain_image(
-                        state.loaded,
+                        loaded,
                         image,
                         explainers=explainers,
                         class_index=choices[picked],
                         layer=layer,
                         k=k,
                     )
-                show_report(report, image, state.loaded.preprocessor.name, colormap, alpha)
+                show_report(report, image, loaded.preprocessor.name, colormap, alpha)
                 if methods and st.checkbox("Compare the top classes with one method"):
                     compared = (
                         st.selectbox(
@@ -277,13 +278,13 @@ def main() -> None:
                         or methods[0]
                     )
                     show_class_comparison(
-                        state.loaded, image, explainers[compared], layer, colormap, alpha
+                        loaded, image, explainers[compared], layer, colormap, alpha
                     )
                 show_downloads(
                     report,
                     image_name=upload.name,
                     model_name=model_name,
-                    checkpoint=state.loaded.checkpoint_id,
+                    checkpoint=loaded.checkpoint_id,
                     colormap=colormap,
                     alpha=alpha,
                 )
@@ -318,10 +319,11 @@ def _gallery(
         f"order, at most {manifest.cap_per_class} per true class. Checkpoint "
         f"{manifest.checkpoint_id}."
     )
-    if not state.ready:
+    loaded = state.loaded
+    if loaded is None:
         st.info(state.message)
         return
-    if manifest.checkpoint_id != state.loaded.checkpoint_id:
+    if manifest.checkpoint_id != loaded.checkpoint_id:
         st.warning(
             "The manifest was written for another checkpoint "
             f"({manifest.checkpoint_id}); the rows may not be failures of this one."
@@ -348,7 +350,7 @@ def _gallery(
             cols[1:], (("predicted", row.predicted), ("true", row.true_label)), strict=True
         ):
             report = explain_image(
-                state.loaded, item.image, explainers=explainer, class_index=index, layer=layer
+                loaded, item.image, explainers=explainer, class_index=index, layer=layer
             )
             if method in report.explanations:
                 heat = report.explanations[method].heatmap
