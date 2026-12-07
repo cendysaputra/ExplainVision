@@ -107,15 +107,16 @@ def execute(
         log.info("run %s, config %s, git %s", run_dir.name, config_path, revision or "unknown")
         if not clean_at_start:
             log.warning("the git tree has uncommitted changes; this run will not be reportable")
+        # Images first: a missing dataset should stop the run before weights download.
+        if images is None:
+            images = eval_images(cfg.eval, data_root)
+        images = images[: cfg.eval.num_images]
+        log.info("%d image(s) from %s", len(images), cfg.eval.images)
         if loaded is None:
             from explainvision.models import load_model
 
             loaded = load_model(cfg.model, checkpoint=cfg.model.checkpoint)
         log.info("model %s [%s]", cfg.model.name, loaded.checkpoint_id)
-        if images is None:
-            images = eval_images(cfg.eval, data_root)
-        images = images[: cfg.eval.num_images]
-        log.info("%d image(s) from %s", len(images), cfg.eval.images)
         explainers = build_explainers(cfg.explain)
         start = time.perf_counter()
         result = run_evaluation(
