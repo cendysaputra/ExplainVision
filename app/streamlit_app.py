@@ -189,7 +189,7 @@ def main() -> None:
         return
 
     with st.sidebar:
-        model_name = st.selectbox("Model", list(configs))
+        model_name = st.selectbox("Model", list(configs)) or next(iter(configs))
         config_path = configs[model_name]
         cfg = load_config(config_path)
         checkpoint = ""
@@ -216,17 +216,25 @@ def main() -> None:
         )
         layers = _layers(str(config_path), checkpoint)
         default_layer = cfg.model.target_layer
-        layer = st.selectbox(
-            "Target layer (CAM methods)",
-            layers or [default_layer],
-            index=(layers.index(default_layer) if default_layer in layers else 0),
+        layer = (
+            st.selectbox(
+                "Target layer (CAM methods)",
+                layers or [default_layer],
+                index=(layers.index(default_layer) if default_layer in layers else 0),
+            )
+            or default_layer
         )
         k_max = state.loaded.num_classes if state.ready else 10
         k = st.slider("Top-k", 1, min(k_max, 20), min(5, k_max))
-        colormap = st.selectbox(
-            "Colormap",
-            COLORMAPS,
-            index=COLORMAPS.index(cfg.explain.colormap) if cfg.explain.colormap in COLORMAPS else 0,
+        colormap = (
+            st.selectbox(
+                "Colormap",
+                COLORMAPS,
+                index=COLORMAPS.index(cfg.explain.colormap)
+                if cfg.explain.colormap in COLORMAPS
+                else 0,
+            )
+            or COLORMAPS[0]
         )
         alpha = st.slider("Overlay opacity", 0.0, 1.0, float(cfg.explain.alpha), 0.05)
 
@@ -248,7 +256,9 @@ def main() -> None:
                 explainers = {m: build_explainer(m, cfg.explain) for m in methods}
                 first = explain_image(state.loaded, image, explainers={}, k=k)
                 choices = {f"{p.label} ({p.probability:.3f})": p.index for p in first.predictions}
-                picked = st.selectbox("Class to explain", list(choices), index=0)
+                picked = st.selectbox("Class to explain", list(choices), index=0) or next(
+                    iter(choices)
+                )
                 with st.spinner("Computing heatmaps..."):
                     report = explain_image(
                         state.loaded,
@@ -260,8 +270,11 @@ def main() -> None:
                     )
                 show_report(report, image, state.loaded.preprocessor.name, colormap, alpha)
                 if methods and st.checkbox("Compare the top classes with one method"):
-                    compared = st.selectbox(
-                        "Method to compare", methods, format_func=lambda m: LABELS.get(m, m)
+                    compared = (
+                        st.selectbox(
+                            "Method to compare", methods, format_func=lambda m: LABELS.get(m, m)
+                        )
+                        or methods[0]
                     )
                     show_class_comparison(
                         state.loaded, image, explainers[compared], layer, colormap, alpha
@@ -313,10 +326,10 @@ def _gallery(
             "The manifest was written for another checkpoint "
             f"({manifest.checkpoint_id}); the rows may not be failures of this one."
         )
-    method = st.selectbox(
-        "Method for the gallery",
-        methods or list(CORE_METHODS),
-        format_func=lambda m: LABELS.get(m, m),
+    options = methods or list(CORE_METHODS)
+    method = (
+        st.selectbox("Method for the gallery", options, format_func=lambda m: LABELS.get(m, m))
+        or options[0]
     )
     explainer = {method: build_explainer(method, cfg.explain)}
     for row in manifest.rows:
