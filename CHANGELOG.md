@@ -101,6 +101,9 @@ All notable changes to ExplainVision are listed here. The format follows
   or `--sensitivity-images` scores how far each map moves under small input
   noise, `eval/summarize_run.py` prints it as its own table, and
   `explainvision score --noise N` reports it for one image.
+- `--outline FRACTION` on `explain`, `batch` and `classes`, and a matching
+  checkbox on the Streamlit page, draw a white edge around the top share of
+  each map's pixels. The edge marks where the map is highest, not the object.
 
 ### Changed
 
