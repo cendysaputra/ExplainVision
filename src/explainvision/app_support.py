@@ -188,3 +188,20 @@ def notes_text(notes: dict[str, object]) -> str:
             shown = str(value)
         parts.append(f"{key.replace('_', ' ')}: {shown}")
     return " · ".join(parts)
+
+
+def chosen_class(labels: list[str], picked: int, typed: str) -> tuple[int, str | None]:
+    """The class to explain and an error message, from the top-k pick and a typed name.
+
+    An empty box keeps the top-k pick. A name or index that does not settle on
+    one class keeps the pick too, and says why, so the page never explains a
+    class the user did not mean.
+    """
+    from explainvision.predict import resolve_class
+
+    if not typed.strip():
+        return picked, None
+    try:
+        return resolve_class(labels, typed), None
+    except ValueError as exc:
+        return picked, str(exc)
