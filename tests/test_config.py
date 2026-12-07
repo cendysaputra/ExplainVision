@@ -77,3 +77,39 @@ def test_load_config_round_trip(tmp_path):
     cfg = load_config(path)
     assert cfg.source == str(path)
     assert cfg.to_dict()["model"]["target_layer"] == "layer4"
+
+
+def test_explain_defaults_are_the_five_core_methods():
+    from explainvision.config import CORE_METHODS, ExplainConfig
+
+    cfg = ExplainConfig.from_dict(None)
+    assert cfg.methods == CORE_METHODS
+    assert "lime" not in cfg.methods
+    assert cfg.colormap == "turbo"
+
+
+def test_explain_rejects_unknown_method():
+    from explainvision.config import ExplainConfig
+
+    with pytest.raises(ConfigError, match="unknown method"):
+        ExplainConfig.from_dict({"methods": ["gradcam", "occlusion"]})
+
+
+def test_explain_rejects_duplicate_method():
+    from explainvision.config import ExplainConfig
+
+    with pytest.raises(ConfigError, match="twice"):
+        ExplainConfig.from_dict({"methods": ["gradcam", "gradcam"]})
+
+
+@pytest.mark.parametrize("field,value", [("ig_steps", 0), ("alpha", 1.5), ("ig_baseline", "noise")])
+def test_explain_rejects_bad_values(field, value):
+    from explainvision.config import ExplainConfig
+
+    with pytest.raises(ConfigError, match=field):
+        ExplainConfig.from_dict({field: value})
+
+
+def test_full_config_carries_explain_section():
+    cfg = config_from_dict({"model": TORCHVISION, "explain": {"methods": ["saliency"]}})
+    assert cfg.explain.methods == ("saliency",)

@@ -20,6 +20,13 @@ import yaml
 
 MODEL_FAMILIES = ("torchvision", "cifar10_cnn")
 
+#: The core methods, on by default.
+CORE_METHODS = ("gradcam", "gradcampp", "scorecam", "integrated_gradients", "saliency")
+#: Slower methods that stay off unless a config turns them on.
+OPTIONAL_METHODS = ("lime", "gradient_shap", "kernel_shap")
+ALL_METHODS = CORE_METHODS + OPTIONAL_METHODS
+IG_BASELINES = ("zeros", "blur")
+
 
 class ConfigError(ValueError):
     """A config file is missing a field or holds a value the code cannot use."""
@@ -112,10 +119,69 @@ class ModelConfig:
 
 
 @dataclass(frozen=True)
+class ExplainConfig:
+    """Which methods run, and every knob that changes their maps."""
+
+    methods: tuple[str, ...] = CORE_METHODS
+    ig_steps: int = 50
+    ig_baseline: str = "zeros"
+    scorecam_batch_size: int = 32
+    lime_samples: int = 500
+    lime_grid: int = 8
+    shap_samples: int = 50
+    seed: int = 0
+    colormap: str = "turbo"
+    alpha: float = 0.5
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any] | None) -> ExplainConfig:
+        where = "explain"
+        if data is None:
+            return cls()
+        if not isinstance(data, dict):
+            raise ConfigError(f"{where} must be a mapping")
+        _reject_unknown(data, set(cls.__dataclass_fields__), where)
+        defaults = cls()
+        methods = tuple(data.get("methods") or defaults.methods)
+        unknown = [m for m in methods if m not in ALL_METHODS]
+        if unknown:
+            raise ConfigError(
+                f"{where}.methods has unknown method(s): {', '.join(unknown)}; "
+                f"choose from {', '.join(ALL_METHODS)}"
+            )
+        if len(set(methods)) != len(methods):
+            raise ConfigError(f"{where}.methods lists a method twice")
+        values: dict[str, Any] = {"methods": methods}
+        for name in (
+            "ig_steps",
+            "scorecam_batch_size",
+            "lime_samples",
+            "lime_grid",
+            "shap_samples",
+        ):
+            value = int(data.get(name, getattr(defaults, name)))
+            if value < 1:
+                raise ConfigError(f"{where}.{name} must be at least 1")
+            values[name] = value
+        values["seed"] = int(data.get("seed", defaults.seed))
+        baseline = data.get("ig_baseline", defaults.ig_baseline)
+        if baseline not in IG_BASELINES:
+            raise ConfigError(f"{where}.ig_baseline must be one of {', '.join(IG_BASELINES)}")
+        values["ig_baseline"] = baseline
+        values["colormap"] = str(data.get("colormap", defaults.colormap))
+        alpha = float(data.get("alpha", defaults.alpha))
+        if not 0.0 <= alpha <= 1.0:
+            raise ConfigError(f"{where}.alpha must be between 0 and 1")
+        values["alpha"] = alpha
+        return cls(**values)
+
+
+@dataclass(frozen=True)
 class Config:
     """A whole config file."""
 
     model: ModelConfig
+    explain: ExplainConfig = field(default_factory=ExplainConfig)
     source: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
@@ -127,9 +193,10 @@ class Config:
 def config_from_dict(data: dict[str, Any], source: str | None = None) -> Config:
     if not isinstance(data, dict):
         raise ConfigError("a config file must hold a mapping at the top level")
-    _reject_unknown(data, {"model"}, "config")
+    _reject_unknown(data, {"model", "explain"}, "config")
     model = ModelConfig.from_dict(_require(data, "model", "config"))
-    return Config(model=model, source=source)
+    explain = ExplainConfig.from_dict(data.get("explain"))
+    return Config(model=model, explain=explain, source=source)
 
 
 def load_config(path: str | Path) -> Config:
