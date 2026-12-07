@@ -60,3 +60,20 @@ def test_randomization_figure_has_one_panel_per_stage(tmp_path):
     assert len(fig.axes) == 4
     assert fig.axes[1].get_title().startswith("+ fc")
     assert save_figure(fig, tmp_path / "rand.png").exists()
+
+
+def test_pointing_figure_marks_hits_and_misses(tmp_path):
+    from explainvision.figures import pointing_figure
+
+    region = np.zeros((8, 8), dtype=bool)
+    region[:4, :4] = True
+    inside = np.zeros((8, 8), dtype=np.float32)
+    inside[1, 1] = 1.0
+    outside = np.zeros((8, 8), dtype=np.float32)
+    outside[6, 6] = 1.0
+    fig = pointing_figure(
+        np.zeros((8, 8, 3), dtype=np.uint8), region, {"gradcam": inside, "saliency": outside}
+    )
+    titles = [ax.get_title() for ax in fig.axes]
+    assert titles == ["Grad-CAM\nhit", "Saliency\nmiss"]
+    assert save_figure(fig, tmp_path / "pointing.png").is_file()

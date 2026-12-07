@@ -291,6 +291,7 @@ Checked tasks are done in this repository. A later phase starts when the previou
 - [x] Cascading parameter randomization, Spearman correlation, and the saved map pairs.
 - [x] Runtime per method on a fixed image list, warmup excluded.
 - [x] Pointing game implemented and left unreported until a set with regions is evaluated.
+- [x] Pointing game read from a JSON regions file of boxes, aligned through the model's preprocessing.
 - [x] An `eval/` entry point that writes the log, `metrics.json`, `environment.txt`, and the resolved config.
 - [x] `"reportable": true` only for a finished run from a clean git revision.
 - [x] The misclassification manifest for the failure gallery, capped per true class, written before heatmaps are drawn.

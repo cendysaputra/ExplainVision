@@ -20,11 +20,13 @@ import streamlit as st  # noqa: E402
 
 from explainvision.app_support import (  # noqa: E402
     discover_configs,
+    figure_png,
     footer_text,
     gallery_state,
     grid_caption,
     load_model_state,
     needs_checkpoint_file,
+    report_json,
 )
 from explainvision.config import ALL_METHODS, CORE_METHODS, load_config  # noqa: E402
 from explainvision.explainers import (  # noqa: E402
@@ -109,6 +111,26 @@ def show_report(report, image, preprocessing: str, colormap: str, alpha: float) 
     _method_rows(report, colormap, alpha)
 
 
+def show_downloads(
+    report, *, image_name: str, model_name: str, checkpoint: str, colormap: str, alpha: float
+) -> None:
+    """Buttons for the comparison figure and the JSON summary of this explanation."""
+    stem = Path(image_name).stem or "explanation"
+    cols = st.columns(2)
+    cols[0].download_button(
+        "Download figure (PNG)",
+        figure_png(report, colormap=colormap, alpha=alpha),
+        file_name=f"{stem}_explanation.png",
+        mime="image/png",
+    )
+    cols[1].download_button(
+        "Download summary (JSON)",
+        report_json(report, image_name=image_name, model_name=model_name, checkpoint=checkpoint),
+        file_name=f"{stem}_explanation.json",
+        mime="application/json",
+    )
+
+
 def main() -> None:
     st.set_page_config(page_title="ExplainVision", layout="wide")
     st.title("ExplainVision")
@@ -190,6 +212,14 @@ def main() -> None:
                         k=k,
                     )
                 show_report(report, image, state.loaded.preprocessor.name, colormap, alpha)
+                show_downloads(
+                    report,
+                    image_name=upload.name,
+                    model_name=model_name,
+                    checkpoint=state.loaded.checkpoint_id,
+                    colormap=colormap,
+                    alpha=alpha,
+                )
 
     with gallery_tab:
         _gallery(cfg, model_name, state, methods, layer, colormap, alpha)

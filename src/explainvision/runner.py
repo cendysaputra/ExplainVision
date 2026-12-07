@@ -18,8 +18,15 @@ from explainvision.config import Config, load_config
 from explainvision.datasets import DEFAULT_ROOT, EvalImage, eval_images
 from explainvision.evaluation import run_evaluation, summarize
 from explainvision.explainers import build_explainers
-from explainvision.figures import curves_figure, randomization_figure, save_figure
+from explainvision.figures import (
+    curves_figure,
+    pointing_figure,
+    randomization_figure,
+    save_figure,
+)
 from explainvision.models.base import LoadedModel
+from explainvision.pipeline import explain_image
+from explainvision.regions import load_regions, model_region
 from explainvision.rundir import (
     RUNS_DIR,
     attach_log,
@@ -44,6 +51,8 @@ class Overrides:
     checkpoint: str | None = None
     #: Evaluate the images in this folder instead of the configured source.
     image_dir: str | None = None
+    #: A regions file for the pointing game, instead of ``eval.regions``.
+    regions: str | None = None
 
 
 def resolve_config(cfg: Config, overrides: Overrides) -> Config:
@@ -56,12 +65,47 @@ def resolve_config(cfg: Config, overrides: Overrides) -> Config:
         evaluation = replace(evaluation, num_images=overrides.num_images)
     if overrides.image_dir:
         evaluation = replace(evaluation, images="folder", image_dir=overrides.image_dir)
+    if overrides.regions:
+        evaluation = replace(evaluation, regions=overrides.regions)
     if overrides.checkpoint:
         model = replace(model, checkpoint=overrides.checkpoint)
     return replace(cfg, model=model, explain=explain, eval=evaluation)
 
 
-def _save_figures(run_dir: Path, result, loaded: LoadedModel, images, cfg: Config) -> list[str]:
+def _pointing_example(
+    run_dir: Path, result, loaded: LoadedModel, images, cfg: Config, explainers, regions
+) -> Path | None:
+    """The pointing-game figure for the first image that has a region."""
+    for item, record in zip(images, result.images, strict=False):
+        if not record.has_region:
+            continue
+        region = model_region(item.image, regions[item.image_id], loaded.preprocessor)
+        assert region is not None
+        class_index = item.label if item.label is not None else record.predicted
+        report = explain_image(loaded, item.image, explainers=explainers, class_index=class_index)
+        heatmaps = {name: e.heatmap for name, e in report.explanations.items()}
+        fig = pointing_figure(
+            report.model_input,
+            region,
+            heatmaps,
+            tolerance=cfg.eval.pointing_tolerance,
+            colormap=cfg.explain.colormap,
+            alpha=cfg.explain.alpha,
+            title=f"{item.image_id}: {loaded.labels[class_index]}",
+        )
+        return save_figure(fig, run_dir / "figures" / "pointing_first_region.png")
+    return None
+
+
+def _save_figures(
+    run_dir: Path,
+    result,
+    loaded: LoadedModel,
+    images,
+    cfg: Config,
+    explainers=None,
+    regions=None,
+) -> list[str]:
     saved = []
     first = result.images[0]
     pairs = {
@@ -79,7 +123,11 @@ def _save_figures(run_dir: Path, result, loaded: LoadedModel, images, cfg: Confi
                 results[0], model_input, colormap=cfg.explain.colormap, alpha=cfg.explain.alpha
             )
             saved.append(save_figure(fig, run_dir / "figures" / f"randomization_{name}.png"))
-    return [str(p.relative_to(run_dir)) for p in saved]
+    if regions and explainers:
+        example = _pointing_example(run_dir, result, loaded, images, cfg, explainers, regions)
+        if example is not None:
+            saved.append(example)
+    return [p.relative_to(run_dir).as_posix() for p in saved]
 
 
 def execute(
@@ -118,6 +166,10 @@ def execute(
             images = eval_images(cfg.eval, data_root)
         images = images[: cfg.eval.num_images]
         log.info("%d image(s) from %s", len(images), cfg.eval.images)
+        regions = load_regions(cfg.eval.regions) if cfg.eval.regions else None
+        if regions is not None:
+            covered = sum(1 for item in images if regions.get(item.image_id))
+            log.info("regions from %s cover %d of the images", cfg.eval.regions, covered)
         if loaded is None:
             from explainvision.models import load_model
 
@@ -127,9 +179,13 @@ def execute(
         log.info("model %s [%s] on %s", cfg.model.name, loaded.checkpoint_id, device_name)
         explainers = build_explainers(cfg.explain)
         start = time.perf_counter()
-        result = run_evaluation(loaded, explainers, images, cfg, device=device_name, log=log)
+        result = run_evaluation(
+            loaded, explainers, images, cfg, device=device_name, log=log, regions=regions
+        )
         metrics = summarize(result, cfg)
-        metrics["figures"] = _save_figures(run_dir, result, loaded, images, cfg)
+        metrics["figures"] = _save_figures(
+            run_dir, result, loaded, images, cfg, explainers, regions
+        )
         metrics["wall_seconds"] = time.perf_counter() - start
         finished = True
     except Exception:

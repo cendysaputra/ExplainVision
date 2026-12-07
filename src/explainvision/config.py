@@ -193,6 +193,10 @@ class EvalConfig:
     randomization_images: int = 10
     warmup: int = 2
     seed: int = 0
+    #: JSON boxes per image for the pointing game; see :mod:`explainvision.regions`.
+    regions: str | None = None
+    #: Pixels a region grows by before the peak is tested against it.
+    pointing_tolerance: int = 0
 
     @classmethod
     def from_dict(cls, data: dict[str, Any] | None) -> EvalConfig:
@@ -228,6 +232,10 @@ class EvalConfig:
         warmup = int(data.get("warmup", defaults.warmup))
         if warmup < 0:
             raise ConfigError(f"{where}.warmup cannot be negative")
+        tolerance = int(data.get("pointing_tolerance", defaults.pointing_tolerance))
+        if tolerance < 0:
+            raise ConfigError(f"{where}.pointing_tolerance cannot be negative")
+        regions = data.get("regions")
         return cls(
             images=images,
             image_dir=str(image_dir) if image_dir else None,
@@ -238,6 +246,8 @@ class EvalConfig:
             num_images=counts["num_images"],
             steps=counts["steps"],
             randomization_images=counts["randomization_images"],
+            regions=str(regions) if regions else None,
+            pointing_tolerance=tolerance,
         )
 
 

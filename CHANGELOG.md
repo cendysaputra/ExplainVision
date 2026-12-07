@@ -63,3 +63,9 @@ All notable changes to ExplainVision are listed here. The format follows
 - `explainvision batch`, which explains every image in a folder into one
   figure and one JSON summary each, plus an `index.json` that also lists the
   images that failed.
+- Download buttons on the page for the comparison figure and the JSON
+  summary of the explanation shown.
+- The pointing game on real regions: `--regions` or `eval.regions` names a
+  JSON file of boxes per image, the boxes go through the model's own
+  preprocessing, and each method gets hits, misses and a score in
+  `metrics.json`. `eval.pointing_tolerance` sets the pixel slack.

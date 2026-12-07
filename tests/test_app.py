@@ -68,6 +68,9 @@ def _report_script(app_path, tests_dir):
     cfg = ExplainConfig.from_dict({"methods": ["gradcam", "saliency", "eigencam"]})
     report = explain_image(tiny_loaded(), image, cfg=cfg, k=3)
     module.show_report(report, image, "tiny 16px", "turbo", 0.5)
+    module.show_downloads(
+        report, image_name="cat.png", model_name="tiny", checkpoint="c", colormap="turbo", alpha=0.5
+    )
 
 
 def test_a_report_shows_inputs_bars_and_two_images_per_method():
@@ -82,6 +85,8 @@ def test_a_report_shows_inputs_bars_and_two_images_per_method():
     assert at.subheader[0].value.startswith("Explaining: ")
     markdown = " ".join(m.value for m in at.markdown)
     assert "Grad-CAM" in markdown and "Saliency" in markdown and "Eigen-CAM" in markdown
+    labels = [b.label for b in at.get("download_button")]
+    assert labels == ["Download figure (PNG)", "Download summary (JSON)"]
 
 
 @pytest.mark.pretrained

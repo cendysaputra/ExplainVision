@@ -85,3 +85,21 @@ def test_empty_image_list_is_an_error():
     cfg = _config(loaded)
     with pytest.raises(ValueError):
         run_evaluation(loaded, build_explainers(cfg.explain), [], cfg)
+
+
+def test_regions_turn_on_the_pointing_game():
+    loaded = tiny_loaded()
+    cfg = _config(loaded)
+    whole = [(0, 0, 20, 20)]
+    regions = {"img0": whole, "img2": whole}
+    result = run_evaluation(loaded, build_explainers(cfg.explain), _images(), cfg, regions=regions)
+    assert [r.has_region for r in result.images] == [True, False, True]
+    summary = summarize(result, cfg)
+    assert summary["pointing_game"]["status"] == "ran"
+    assert summary["pointing_game"]["images_with_region"] == 2
+    for name in ("saliency", "gradcam"):
+        pointing = summary["methods"][name]["pointing_game"]
+        # A region covering the whole image is always hit.
+        assert pointing["hits"] == 2 and pointing["misses"] == 0
+        assert pointing["images_without_region"] == 1
+        assert pointing["score"] == 1.0

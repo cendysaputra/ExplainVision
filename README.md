@@ -178,7 +178,7 @@ No results yet. No run in `eval/runs/` has been committed, so this README states
 
 Every number that later appears in this file will come from a script in `eval/` that was actually run. The run saves its log and a metrics JSON file, and that file records the model and the config versions. A number that was not produced that way will not be added. That includes an estimate, a partial run, a score remembered from another project, and a vendor figure presented as a measurement made here.
 
-`eval/run_explanations.py` computes deletion AUC, insertion AUC, the model-parameter randomization sanity check of Adebayo et al. (2018), and runtime per method. The pointing game is implemented and recorded as not run, because neither CIFAR-10 nor the ImageNet classification split ships ground-truth regions. Definitions, citations, and the rule for a reportable run are in [PLAN.md](PLAN.md#evaluation-plan) and [eval/README.md](eval/README.md).
+`eval/run_explanations.py` computes deletion AUC, insertion AUC, the model-parameter randomization sanity check of Adebayo et al. (2018), and runtime per method. The pointing game runs when a regions file gives boxes for the images (`--regions`); without one it is recorded as not run, because neither CIFAR-10 nor the ImageNet classification split ships ground-truth regions. Definitions, citations, and the rule for a reportable run are in [PLAN.md](PLAN.md#evaluation-plan) and [eval/README.md](eval/README.md).
 
 ## Roadmap
 

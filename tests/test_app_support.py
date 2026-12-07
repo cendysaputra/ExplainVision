@@ -81,3 +81,23 @@ def test_an_unreadable_manifest_is_reported(tmp_path):
     bad = tmp_path / "bad.json"
     bad.write_text("{")
     assert "could not be read" in gallery_state("tiny", bad).message
+
+
+def test_report_json_and_figure_png_are_ready_to_download():
+    import json
+
+    import numpy as np
+    from PIL import Image
+
+    from explainvision.app_support import figure_png, report_json
+    from explainvision.config import ExplainConfig
+    from explainvision.pipeline import explain_image
+    from helpers import tiny_loaded
+
+    image = Image.fromarray(np.full((20, 20, 3), 90, dtype=np.uint8))
+    cfg = ExplainConfig.from_dict({"methods": ["gradcam"]})
+    report = explain_image(tiny_loaded(), image, cfg=cfg, k=2)
+    data = json.loads(report_json(report, image_name="x.png", model_name="tiny", checkpoint="c"))
+    assert data["image"] == "x.png" and data["model"] == "tiny"
+    assert list(data["methods"]) == ["gradcam"]
+    assert figure_png(report, colormap="turbo", alpha=0.5).startswith(b"\x89PNG")
