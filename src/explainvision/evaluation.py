@@ -8,6 +8,7 @@ For a fixed image list and every configured method this computes:
 - runtime per image, batch size one, after a warmup that is not measured,
 - the pointing game on images that have a ground-truth region, and recorded
   as not run when no image has one,
+- how much each pair of methods agrees on the same image, as description,
 - top-1 agreement on the image list, as context only.
 
 Nothing here decides whether a run is reportable; the script does that from
@@ -28,6 +29,7 @@ import torch
 from explainvision.config import Config
 from explainvision.datasets import EvalImage
 from explainvision.explainers import Explainer
+from explainvision.metrics.agreement import PairAgreement, pairwise_agreement
 from explainvision.metrics.deletion import Curve, deletion_curve, fraction_grid, insertion_curve
 from explainvision.metrics.pointing import PointingResult, is_hit, pointing_game
 from explainvision.metrics.randomization import RandomizationResult, randomization_test
@@ -35,6 +37,9 @@ from explainvision.metrics.runtime import RuntimeResult
 from explainvision.models.base import LoadedModel
 from explainvision.pipeline import explain_image
 from explainvision.regions import Box, model_region
+
+#: The share of pixels compared by the top-pixel IoU between two methods.
+AGREEMENT_FRACTION = 0.1
 
 _QUIET = logging.getLogger("explainvision.eval.quiet")
 _QUIET.addHandler(logging.NullHandler())
@@ -63,6 +68,8 @@ class ImageRecord:
     probability: float
     methods: dict[str, MethodRecord] = field(default_factory=dict)
     has_region: bool = False
+    #: Every pair of methods that produced a map for the predicted class.
+    agreement: list[PairAgreement] = field(default_factory=list)
 
     @property
     def misclassified(self) -> bool:
@@ -125,6 +132,8 @@ def score_image(
                     explanation.heatmap, region, cfg.eval.pointing_tolerance
                 )
         record.methods[name] = method
+    heatmaps = {name: e.heatmap for name, e in report.explanations.items()}
+    record.agreement = pairwise_agreement(heatmaps, AGREEMENT_FRACTION)
     if record.misclassified and item.label is not None:
         truth = explain_image(
             loaded, item.image, explainers=explainers, class_index=item.label, k=1
@@ -280,6 +289,30 @@ def _randomization_summary(results: Sequence[RandomizationResult], stages: Seque
     }
 
 
+def _agreement_summary(records: Sequence[ImageRecord]) -> dict[str, Any]:
+    pairs: dict[tuple[str, str], list[PairAgreement]] = {}
+    for record in records:
+        for pair in record.agreement:
+            pairs.setdefault((pair.first, pair.second), []).append(pair)
+    rows = []
+    for (first, second), values in pairs.items():
+        rhos = [p.spearman for p in values if not math.isnan(p.spearman)]
+        rows.append(
+            {
+                "methods": [first, second],
+                "images": len(values),
+                "spearman_mean": _mean(rhos),
+                "top_iou_mean": _mean([p.top_iou for p in values]),
+            }
+        )
+    return {
+        "top_fraction": AGREEMENT_FRACTION,
+        "class": "predicted",
+        "note": "agreement between methods describes the maps; it is not a correctness score",
+        "pairs": rows,
+    }
+
+
 def _pointing(records: Sequence[ImageRecord], name: str, cfg: Config) -> PointingResult:
     hits = sum(1 for r in records if r.methods[name].pointing_hit is True)
     misses = sum(1 for r in records if r.methods[name].pointing_hit is False)
@@ -356,6 +389,7 @@ def summarize(result: EvaluationResult, cfg: Config) -> dict[str, Any]:
         "randomization_stages": result.stages,
         "methods": methods,
         "incomplete_methods": incomplete,
+        "method_agreement": _agreement_summary(records),
         "pointing_game": _pointing_header(records, cfg),
         "agreement_on_image_list": {
             "labeled_images": len(labeled),

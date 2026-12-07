@@ -19,6 +19,7 @@ from explainvision.datasets import DEFAULT_ROOT, EvalImage, eval_images
 from explainvision.evaluation import run_evaluation, summarize
 from explainvision.explainers import build_explainers
 from explainvision.figures import (
+    agreement_figure,
     curves_figure,
     pointing_figure,
     randomization_figure,
@@ -105,6 +106,7 @@ def _save_figures(
     cfg: Config,
     explainers=None,
     regions=None,
+    summary: dict[str, Any] | None = None,
 ) -> list[str]:
     saved = []
     first = result.images[0]
@@ -123,6 +125,10 @@ def _save_figures(
                 results[0], model_input, colormap=cfg.explain.colormap, alpha=cfg.explain.alpha
             )
             saved.append(save_figure(fig, run_dir / "figures" / f"randomization_{name}.png"))
+    agreement = (summary or {}).get("method_agreement") or {}
+    if agreement.get("pairs"):
+        fig = agreement_figure(agreement)
+        saved.append(save_figure(fig, run_dir / "figures" / "method_agreement.png"))
     if regions and explainers:
         example = _pointing_example(run_dir, result, loaded, images, cfg, explainers, regions)
         if example is not None:
@@ -184,7 +190,7 @@ def execute(
         )
         metrics = summarize(result, cfg)
         metrics["figures"] = _save_figures(
-            run_dir, result, loaded, images, cfg, explainers, regions
+            run_dir, result, loaded, images, cfg, explainers, regions, metrics
         )
         metrics["wall_seconds"] = time.perf_counter() - start
         finished = True

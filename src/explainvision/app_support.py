@@ -152,3 +152,37 @@ def figure_png(report: ImageReport, *, colormap: str, alpha: float) -> bytes:
     fig.savefig(buffer, format="png", dpi=120)
     plt.close(fig)
     return buffer.getvalue()
+
+
+def agreement_rows(report: ImageReport, fraction: float = 0.1) -> list[dict[str, str]]:
+    """Pairwise agreement of the maps on the page, as rows for a small table."""
+    from explainvision.explainers import LABELS
+    from explainvision.metrics.agreement import pairwise_agreement
+
+    heatmaps = {name: e.heatmap for name, e in report.explanations.items()}
+    rows = []
+    for pair in pairwise_agreement(heatmaps, fraction):
+        rho = pair.to_dict()["spearman"]
+        rows.append(
+            {
+                "methods": f"{LABELS.get(pair.first, pair.first)} / "
+                f"{LABELS.get(pair.second, pair.second)}",
+                "Spearman": "n/a (flat map)" if rho is None else f"{rho:.2f}",
+                f"top {fraction:.0%} IoU": f"{pair.top_iou:.2f}",
+            }
+        )
+    return rows
+
+
+def notes_text(notes: dict[str, object]) -> str:
+    """A method's notes as one readable line, such as ``baseline: zeros · steps: 50``."""
+    parts = []
+    for key, value in notes.items():
+        if isinstance(value, float):
+            shown = f"{value:.3g}"
+        elif isinstance(value, (list, tuple)):
+            shown = "x".join(str(v) for v in value)
+        else:
+            shown = str(value)
+        parts.append(f"{key.replace('_', ' ')}: {shown}")
+    return " · ".join(parts)

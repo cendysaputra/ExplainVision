@@ -149,6 +149,44 @@ def pointing_figure(
     return fig
 
 
+def agreement_figure(agreement: Mapping[str, object], *, title: str | None = None) -> Figure:
+    """Two matrices from ``method_agreement``: mean Spearman and mean top-pixel IoU."""
+    rows = list(agreement.get("pairs", []))  # type: ignore[call-overload]
+    names: list[str] = []
+    for row in rows:
+        for name in row["methods"]:
+            if name not in names:
+                names.append(name)
+    size = len(names)
+    fig, axes = plt.subplots(1, 2, figsize=(2.0 + 1.1 * size * 2, 1.6 + 0.9 * size), squeeze=False)
+    for ax, key, label, low in zip(
+        axes[0],
+        ("spearman_mean", "top_iou_mean"),
+        ("Spearman", f"top {agreement.get('top_fraction', 0.1):.0%} IoU"),
+        (-1.0, 0.0),
+        strict=True,
+    ):
+        matrix = np.full((size, size), np.nan)
+        np.fill_diagonal(matrix, 1.0)
+        for row in rows:
+            i, j = (names.index(n) for n in row["methods"])
+            value = row.get(key)
+            if value is not None:
+                matrix[i, j] = matrix[j, i] = value
+        ax.imshow(matrix, vmin=low, vmax=1.0, cmap="viridis")
+        for i in range(size):
+            for j in range(size):
+                text = "n/a" if np.isnan(matrix[i, j]) else f"{matrix[i, j]:.2f}"
+                ax.text(j, i, text, ha="center", va="center", fontsize=7, color="white")
+        labels = [LABELS.get(n, n) for n in names]
+        ax.set_xticks(range(size), labels, rotation=45, ha="right", fontsize=7)
+        ax.set_yticks(range(size), labels, fontsize=7)
+        ax.set_title(label, fontsize=8)
+    fig.suptitle(title or "agreement between methods (predicted class)", fontsize=9)
+    fig.tight_layout()
+    return fig
+
+
 def save_figure(fig: Figure, path: str | Path, dpi: int = 120) -> Path:
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)

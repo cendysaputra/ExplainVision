@@ -74,6 +74,8 @@ def test_a_run_writes_every_file_plan_md_lists(config_file, tmp_path):
     assert metrics["device"].startswith("cpu")
     for figure in metrics["figures"]:
         assert (run_dir / figure).is_file()
+    assert "figures/method_agreement.png" in metrics["figures"]
+    assert len(metrics["method_agreement"]["pairs"]) == 3
     assert "reportable" in (run_dir / "eval.log").read_text()
 
 

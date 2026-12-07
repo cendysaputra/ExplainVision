@@ -68,3 +68,25 @@ def test_a_run_with_regions_gets_a_pointing_column():
 def test_without_regions_there_is_no_pointing_column():
     metrics = _metrics() | {"pointing_game": {"status": "not_run"}}
     assert "Pointing" not in results_table(metrics, "eval/runs/r1")
+
+
+def test_agreement_table_lists_each_pair():
+    from explainvision.report import agreement_table
+
+    metrics = {
+        "method_agreement": {
+            "top_fraction": 0.1,
+            "pairs": [
+                {
+                    "methods": ["gradcam", "saliency"],
+                    "spearman_mean": 0.123,
+                    "top_iou_mean": None,
+                    "images": 4,
+                }
+            ],
+        }
+    }
+    table = agreement_table(metrics)
+    assert "| Grad-CAM / Saliency | 0.12 | n/a | 4 |" in table
+    assert "top 10%" in table
+    assert agreement_table({}) == ""

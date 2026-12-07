@@ -93,3 +93,24 @@ def results_table(metrics: dict[str, Any], run_link: str, *, allow_draft: bool =
             f"{header.get('tolerance_pixels', 0)} pixels; the score is hits over hits plus misses."
         )
     return "\n".join(lines) + "\n"
+
+
+def agreement_table(metrics: dict[str, Any]) -> str:
+    """Method agreement from ``metrics.json`` as a Markdown table, or ``""`` without pairs."""
+    agreement = metrics.get("method_agreement") or {}
+    pairs = agreement.get("pairs") or []
+    if not pairs:
+        return ""
+    fraction = agreement.get("top_fraction", 0.1)
+    lines = [
+        f"| Methods | Mean Spearman | Mean IoU of the top {fraction:.0%} | Images |",
+        "| --- | --- | --- | --- |",
+    ]
+    for row in pairs:
+        first, second = (LABELS.get(n, n) for n in row["methods"])
+        lines.append(
+            f"| {first} / {second} | {_fmt(row.get('spearman_mean'), 2)} "
+            f"| {_fmt(row.get('top_iou_mean'), 2)} | {row.get('images')} |"
+        )
+    lines += ["", "Agreement between methods describes the maps; it is not a correctness score."]
+    return "\n".join(lines) + "\n"
