@@ -1,0 +1,54 @@
+import importlib.util
+from pathlib import Path
+
+import pytest
+
+EVAL = Path(__file__).resolve().parents[1] / "eval"
+
+
+def _load(name):
+    spec = importlib.util.spec_from_file_location(name, EVAL / f"{name}.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_run_explanations_needs_a_config():
+    module = _load("run_explanations")
+    with pytest.raises(SystemExit):
+        module.build_parser().parse_args([])
+
+
+def test_run_explanations_reports_a_missing_dataset_as_an_error(tmp_path, configs_dir, capsys):
+    module = _load("run_explanations")
+    code = module.main(
+        [
+            "--config",
+            str(configs_dir / "resnet50.yaml"),
+            "--runs-dir",
+            str(tmp_path / "runs"),
+            "--data-root",
+            str(tmp_path / "empty"),
+            "--num-images",
+            "1",
+            "--methods",
+            "saliency",
+        ]
+    )
+    assert code == 2
+    assert "download_cifar10" in capsys.readouterr().err
+
+
+def test_failure_manifest_refuses_a_model_without_ten_labels(configs_dir, capsys):
+    module = _load("build_failure_manifest")
+    assert module.main(["--config", str(configs_dir / "resnet50.yaml")]) == 2
+    assert "10 labels" in capsys.readouterr().err
+
+
+def test_failure_manifest_reports_a_missing_dataset(configs_dir, tmp_path, capsys):
+    module = _load("build_failure_manifest")
+    code = module.main(
+        ["--config", str(configs_dir / "cifar10_cnn.yaml"), "--data-root", str(tmp_path)]
+    )
+    assert code == 2
+    assert "download_cifar10" in capsys.readouterr().err

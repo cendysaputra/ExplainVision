@@ -1,0 +1,318 @@
+"""The evaluation run behind ``eval/run_explanations.py``.
+
+For a fixed image list and every configured method this computes:
+
+- deletion and insertion curves for the predicted class (the headline), and
+  for the true class as a separate record on misclassified labeled images,
+- the cascading randomization check on the first ``randomization_images``,
+- runtime per image, batch size one, after a warmup that is not measured,
+- the pointing game, recorded as not run because the sources have no regions,
+- top-1 agreement on the image list, as context only.
+
+Nothing here decides whether a run is reportable; the script does that from
+what this module returns and the state of the git tree.
+"""
+
+from __future__ import annotations
+
+import logging
+import math
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field
+from typing import Any
+
+import numpy as np
+import torch
+
+from explainvision.config import Config
+from explainvision.datasets import EvalImage
+from explainvision.explainers import Explainer
+from explainvision.metrics.deletion import Curve, deletion_curve, fraction_grid, insertion_curve
+from explainvision.metrics.pointing import pointing_game
+from explainvision.metrics.randomization import RandomizationResult, randomization_test
+from explainvision.metrics.runtime import RuntimeResult
+from explainvision.models.base import LoadedModel
+from explainvision.pipeline import explain_image
+
+_QUIET = logging.getLogger("explainvision.eval.quiet")
+_QUIET.addHandler(logging.NullHandler())
+
+
+@dataclass
+class MethodRecord:
+    """Everything one method produced on one image."""
+
+    deletion: Curve | None = None
+    insertion: Curve | None = None
+    seconds: float | None = None
+    error: str | None = None
+    #: Curves for the true class, kept apart and never averaged with the above.
+    true_deletion: Curve | None = None
+    true_insertion: Curve | None = None
+
+
+@dataclass
+class ImageRecord:
+    image_id: str
+    label: int | None
+    predicted: int
+    probability: float
+    methods: dict[str, MethodRecord] = field(default_factory=dict)
+
+    @property
+    def misclassified(self) -> bool:
+        return self.label is not None and self.label != self.predicted
+
+
+@dataclass
+class EvaluationResult:
+    images: list[ImageRecord]
+    randomization: dict[str, list[RandomizationResult]]
+    runtime: dict[str, RuntimeResult]
+    stages: list[str]
+
+
+def _curves(
+    loaded: LoadedModel, batch: torch.Tensor, heatmap: np.ndarray, class_index: int, cfg: Config
+) -> tuple[Curve, Curve]:
+    ev = cfg.eval
+    deletion = deletion_curve(loaded.model, batch, heatmap, class_index, steps=ev.steps)
+    insertion = insertion_curve(
+        loaded.model,
+        batch,
+        heatmap,
+        class_index,
+        steps=ev.steps,
+        blur_kernel=ev.insertion_blur_kernel,
+        blur_sigma=ev.insertion_blur_sigma,
+    )
+    return deletion, insertion
+
+
+def score_image(
+    loaded: LoadedModel, explainers: Mapping[str, Explainer], item: EvalImage, cfg: Config
+) -> ImageRecord:
+    """Explain the predicted class with every method and draw its two curves."""
+    report = explain_image(loaded, item.image, explainers=explainers, k=1)
+    top = report.predictions[0]
+    record = ImageRecord(item.image_id, item.label, top.index, top.probability)
+    for name in explainers:
+        method = MethodRecord()
+        if name in report.errors:
+            method.error = report.errors[name]
+        else:
+            explanation = report.explanations[name]
+            method.seconds = explanation.seconds
+            method.deletion, method.insertion = _curves(
+                loaded, report.batch, explanation.heatmap, report.class_index, cfg
+            )
+        record.methods[name] = method
+    if record.misclassified and item.label is not None:
+        truth = explain_image(
+            loaded, item.image, explainers=explainers, class_index=item.label, k=1
+        )
+        for name, explanation in truth.explanations.items():
+            method = record.methods[name]
+            method.true_deletion, method.true_insertion = _curves(
+                loaded, truth.batch, explanation.heatmap, item.label, cfg
+            )
+    return record
+
+
+def warm_up(
+    loaded: LoadedModel,
+    explainers: Mapping[str, Explainer],
+    images: Sequence[EvalImage],
+    count: int,
+) -> None:
+    """Run every method on the first images and discard the result and the time."""
+    for item in images[:count]:
+        explain_image(loaded, item.image, explainers=explainers, k=1)
+
+
+def run_evaluation(
+    loaded: LoadedModel,
+    explainers: Mapping[str, Explainer],
+    images: Sequence[EvalImage],
+    cfg: Config,
+    *,
+    device: str = "cpu",
+    log: logging.Logger | None = None,
+) -> EvaluationResult:
+    log = log or _QUIET
+    if not images:
+        raise ValueError("the image list is empty")
+    torch.manual_seed(cfg.eval.seed)
+    loaded.model.eval()
+
+    log.info("warmup: %d image(s), not measured", min(cfg.eval.warmup, len(images)))
+    warm_up(loaded, explainers, images, cfg.eval.warmup)
+
+    records = []
+    for position, item in enumerate(images, start=1):
+        record = score_image(loaded, explainers, item, cfg)
+        records.append(record)
+        failed = [n for n, m in record.methods.items() if m.error]
+        log.info(
+            "[%d/%d] %s predicted=%s p=%.3f label=%s%s",
+            position,
+            len(images),
+            item.image_id,
+            loaded.labels[record.predicted],
+            record.probability,
+            "-" if item.label is None else loaded.labels[item.label],
+            f" failed={','.join(failed)}" if failed else "",
+        )
+
+    stages = list(loaded.config.randomization_stages)
+    randomization: dict[str, list[RandomizationResult]] = {name: [] for name in explainers}
+    subset = images[: cfg.eval.randomization_images]
+    log.info("randomization: %d image(s), stages %s", len(subset), " > ".join(stages))
+    for item, record in zip(subset, records, strict=False):
+        batch = loaded.preprocessor(item.image)
+        for name, explainer in explainers.items():
+            if record.methods[name].error:
+                continue
+            try:
+                randomization[name].append(
+                    randomization_test(
+                        loaded.model,
+                        batch,
+                        explainer,
+                        record.predicted,
+                        stages,
+                        layer=loaded.config.target_layer,
+                        seed=cfg.eval.seed,
+                    )
+                )
+            except Exception as exc:  # noqa: BLE001 - logged, the method is marked incomplete
+                log.warning("randomization failed for %s on %s: %s", name, item.image_id, exc)
+
+    runtime = {
+        name: RuntimeResult(
+            method=name,
+            device=device,
+            warmup=cfg.eval.warmup,
+            images=len(records),
+            seconds=[s for r in records if (s := r.methods[name].seconds) is not None],
+        )
+        for name in explainers
+    }
+    return EvaluationResult(records, randomization, runtime, stages)
+
+
+def _mean(values: Sequence[float]) -> float | None:
+    return float(np.mean(values)) if values else None
+
+
+def _curve_summary(
+    records: Sequence[ImageRecord], name: str, deletion_attr: str, insertion_attr: str
+) -> dict[str, Any]:
+    rows = []
+    for record in records:
+        method = record.methods[name]
+        deletion = getattr(method, deletion_attr)
+        insertion = getattr(method, insertion_attr)
+        if deletion is None or insertion is None:
+            continue
+        rows.append(
+            {
+                "image_id": record.image_id,
+                "deletion_auc": deletion.auc,
+                "insertion_auc": insertion.auc,
+                "deletion_curve": deletion.probabilities,
+                "insertion_curve": insertion.probabilities,
+            }
+        )
+    return {
+        "images": len(rows),
+        "deletion_auc_mean": _mean([r["deletion_auc"] for r in rows]),
+        "insertion_auc_mean": _mean([r["insertion_auc"] for r in rows]),
+        "per_image": rows,
+    }
+
+
+def _randomization_summary(results: Sequence[RandomizationResult], stages: Sequence[str]):
+    per_stage = []
+    for position, stage in enumerate(stages):
+        values = [r.stages[position].spearman for r in results]
+        finite = [v for v in values if not math.isnan(v)]
+        per_stage.append(
+            {
+                "stage": stage,
+                "spearman_mean": _mean(finite),
+                "images": len(finite),
+                "flat_maps": len(values) - len(finite),
+            }
+        )
+    return {
+        "images": len(results),
+        "per_stage": per_stage,
+        "per_image": [
+            {"class_index": r.class_index, "spearman": r.correlations()} for r in results
+        ],
+    }
+
+
+def summarize(result: EvaluationResult, cfg: Config) -> dict[str, Any]:
+    """The metric part of ``metrics.json``: plain values, per image and mean."""
+    records = result.images
+    methods: dict[str, Any] = {}
+    incomplete = []
+    for name in result.runtime:
+        errors = {r.image_id: r.methods[name].error for r in records if r.methods[name].error}
+        randomized = len(result.randomization.get(name, []))
+        expected = min(cfg.eval.randomization_images, len(records))
+        complete = not errors and result.runtime[name].complete and randomized == expected
+        if not complete:
+            incomplete.append(name)
+        methods[name] = {
+            "complete": complete,
+            "errors": errors,
+            "predicted_class": _curve_summary(records, name, "deletion", "insertion"),
+            "true_class_on_misclassified": _curve_summary(
+                records, name, "true_deletion", "true_insertion"
+            ),
+            "randomization": _randomization_summary(
+                result.randomization.get(name, []), result.stages
+            ),
+            "runtime": result.runtime[name].to_dict(),
+        }
+
+    labeled = [r for r in records if r.label is not None]
+    correct = sum(1 for r in labeled if r.label == r.predicted)
+    return {
+        "image_ids": [r.image_id for r in records],
+        "predictions": [
+            {
+                "image_id": r.image_id,
+                "label": r.label,
+                "predicted": r.predicted,
+                "probability": r.probability,
+            }
+            for r in records
+        ],
+        "explained_class": "predicted",
+        "deletion": {
+            "fill": cfg.eval.deletion_fill,
+            "fractions": fraction_grid(cfg.eval.steps),
+            "direction": "lower is better",
+        },
+        "insertion": {
+            "start": "gaussian blur",
+            "blur_kernel": cfg.eval.insertion_blur_kernel,
+            "blur_sigma": cfg.eval.insertion_blur_sigma,
+            "direction": "higher is better",
+        },
+        "randomization_stages": result.stages,
+        "methods": methods,
+        "incomplete_methods": incomplete,
+        "pointing_game": pointing_game([]).to_dict()
+        | {"note": "the image source has no ground-truth regions"},
+        "agreement_on_image_list": {
+            "labeled_images": len(labeled),
+            "top1_correct": correct,
+            "top1": correct / len(labeled) if labeled else None,
+            "note": "context for this image list only, not a test-set accuracy",
+        },
+    }

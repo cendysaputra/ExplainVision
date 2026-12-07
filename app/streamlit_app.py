@@ -1,0 +1,248 @@
+"""ExplainVision demo: why did the classifier say that?
+
+    streamlit run app/streamlit_app.py
+
+The page imports preprocessing, prediction and every explainer from
+``src/explainvision/``; it keeps no copy of them. What it shows follows
+PLAN.md, *Streamlit app*.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import matplotlib
+
+matplotlib.use("Agg")
+
+import matplotlib.pyplot as plt  # noqa: E402
+import streamlit as st  # noqa: E402
+
+from explainvision.app_support import (  # noqa: E402
+    discover_configs,
+    footer_text,
+    gallery_state,
+    grid_caption,
+    load_model_state,
+    needs_checkpoint_file,
+)
+from explainvision.config import ALL_METHODS, CORE_METHODS, load_config  # noqa: E402
+from explainvision.explainers import LABELS, build_explainer, is_optional  # noqa: E402
+from explainvision.models.layers import spatial_layer_names  # noqa: E402
+from explainvision.pipeline import explain_image  # noqa: E402
+from explainvision.utils.image import ImageLoadError, load_image  # noqa: E402
+from explainvision.utils.overlay import overlay, show_grid  # noqa: E402
+
+ROOT = Path(__file__).resolve().parents[1]
+CONFIGS = ROOT / "configs"
+COLORMAPS = ("turbo", "jet", "inferno", "viridis", "magma")
+
+
+@st.cache_resource(show_spinner="Loading the model...")
+def _model_state(config_path: str, checkpoint: str):
+    return load_model_state(load_config(config_path), checkpoint or None)
+
+
+@st.cache_data(show_spinner=False)
+def _layers(config_path: str, checkpoint: str) -> list[str]:
+    state = _model_state(config_path, checkpoint)
+    if not state.ready:
+        return []
+    import torch
+
+    h, w = state.loaded.preprocessor.input_size
+    probe = torch.zeros(1, 3, h, w, device=state.loaded.device)
+    return spatial_layer_names(state.loaded.model, probe)
+
+
+def _top_k_chart(predictions):
+    labels = [p.label for p in predictions][::-1]
+    values = [p.probability for p in predictions][::-1]
+    fig, ax = plt.subplots(figsize=(4.2, 0.45 * len(labels) + 0.6))
+    ax.barh(labels, values, color="#4c72b0")
+    ax.set_xlim(0, 1)
+    ax.set_xlabel("softmax probability within this model's classes")
+    for y, v in enumerate(values):
+        ax.text(min(v + 0.01, 0.9), y, f"{v:.3f}", va="center", fontsize=8)
+    fig.tight_layout()
+    return fig
+
+
+def _method_rows(report, colormap: str, alpha: float) -> None:
+    size = report.model_input.shape[:2]
+    for name, explanation in report.explanations.items():
+        st.markdown(f"**{LABELS.get(name, name)}** · {explanation.seconds:.2f} s")
+        left, right = st.columns(2)
+        left.image(
+            show_grid(explanation.raw, size, colormap),
+            caption=grid_caption(explanation.raw),
+            width="stretch",
+        )
+        right.image(
+            overlay(report.model_input, explanation.heatmap, alpha, colormap),
+            caption="overlay on the model input",
+            width="stretch",
+        )
+        if explanation.target_layer is None:
+            st.caption("This method attributes the input pixels; the target layer does not apply.")
+    for name, message in report.errors.items():
+        st.error(f"{LABELS.get(name, name)} failed: {message}")
+
+
+def show_report(report, image, preprocessing: str, colormap: str, alpha: float) -> None:
+    """Upload, model input and top-k side by side, then one row per method."""
+    cols = st.columns(3)
+    cols[0].image(image, caption="uploaded image", width="stretch")
+    h, w = report.model_input.shape[:2]
+    cols[1].image(
+        report.model_input, caption=f"model input, {h}x{w} ({preprocessing})", width="stretch"
+    )
+    cols[2].pyplot(_top_k_chart(report.predictions))
+    st.subheader(f"Explaining: {report.class_label}")
+    _method_rows(report, colormap, alpha)
+
+
+def main() -> None:
+    st.set_page_config(page_title="ExplainVision", layout="wide")
+    st.title("ExplainVision")
+    st.caption("See which pixels a classifier's prediction depends on.")
+
+    configs = discover_configs(CONFIGS)
+    if not configs:
+        st.error(f"No model configs found in {CONFIGS}.")
+        return
+
+    with st.sidebar:
+        model_name = st.selectbox("Model", list(configs))
+        config_path = configs[model_name]
+        cfg = load_config(config_path)
+        checkpoint = ""
+        if needs_checkpoint_file(cfg):
+            checkpoint = st.text_input(
+                "Checkpoint (.pt)", value=cfg.model.checkpoint or "", help="local weight file"
+            )
+        state = _model_state(str(config_path), checkpoint)
+
+        optional = [m for m in ALL_METHODS if is_optional(m)]
+        methods = st.multiselect(
+            "Methods",
+            ALL_METHODS,
+            default=[m for m in cfg.explain.methods if m in CORE_METHODS] or list(CORE_METHODS),
+            format_func=lambda m: LABELS.get(m, m),
+        )
+        st.caption(
+            "Off by default and slower: " + ", ".join(LABELS.get(m, m) for m in optional) + "."
+        )
+        layers = _layers(str(config_path), checkpoint)
+        default_layer = cfg.model.target_layer
+        layer = st.selectbox(
+            "Target layer (CAM methods)",
+            layers or [default_layer],
+            index=(layers.index(default_layer) if default_layer in layers else 0),
+        )
+        k_max = state.loaded.num_classes if state.ready else 10
+        k = st.slider("Top-k", 1, min(k_max, 20), min(5, k_max))
+        colormap = st.selectbox(
+            "Colormap",
+            COLORMAPS,
+            index=COLORMAPS.index(cfg.explain.colormap) if cfg.explain.colormap in COLORMAPS else 0,
+        )
+        alpha = st.slider("Overlay opacity", 0.0, 1.0, float(cfg.explain.alpha), 0.05)
+
+    explain_tab, gallery_tab = st.tabs(["Explain an image", "Failure gallery"])
+
+    with explain_tab:
+        upload = st.file_uploader("Upload an image", type=["png", "jpg", "jpeg", "webp"])
+        if not state.ready:
+            st.info(state.message)
+        elif upload is None:
+            st.write("Upload a PNG, JPEG or WEBP image to see the prediction and the maps.")
+        else:
+            try:
+                image = load_image(upload.getvalue())
+            except ImageLoadError as exc:
+                st.error(str(exc))
+                image = None
+            if image is not None:
+                explainers = {m: build_explainer(m, cfg.explain) for m in methods}
+                first = explain_image(state.loaded, image, explainers={}, k=k)
+                choices = {f"{p.label} ({p.probability:.3f})": p.index for p in first.predictions}
+                picked = st.selectbox("Class to explain", list(choices), index=0)
+                with st.spinner("Computing heatmaps..."):
+                    report = explain_image(
+                        state.loaded,
+                        image,
+                        explainers=explainers,
+                        class_index=choices[picked],
+                        layer=layer,
+                        k=k,
+                    )
+                show_report(report, image, state.loaded.preprocessor.name, colormap, alpha)
+
+    with gallery_tab:
+        _gallery(cfg, model_name, state, methods, layer, colormap, alpha)
+
+    st.divider()
+    st.caption(footer_text(state.loaded, cfg, config_path.relative_to(ROOT), layer))
+
+
+def _gallery(cfg, model_name, state, methods, layer, colormap, alpha) -> None:
+    from explainvision.datasets import DatasetMissingError, image_by_id
+    from explainvision.utils.manifest import default_path
+
+    gallery = gallery_state(model_name, ROOT / default_path(model_name))
+    if gallery.message:
+        st.info(gallery.message)
+    if gallery.manifest is None or not gallery.manifest.rows:
+        return
+    manifest = gallery.manifest
+    st.caption(
+        f"{len(manifest.rows)} misclassified images from {manifest.scanned} scanned in dataset "
+        f"order, at most {manifest.cap_per_class} per true class. Checkpoint "
+        f"{manifest.checkpoint_id}."
+    )
+    if not state.ready:
+        st.info(state.message)
+        return
+    if manifest.checkpoint_id != state.loaded.checkpoint_id:
+        st.warning(
+            "The manifest was written for another checkpoint "
+            f"({manifest.checkpoint_id}); the rows may not be failures of this one."
+        )
+    method = st.selectbox(
+        "Method for the gallery",
+        methods or list(CORE_METHODS),
+        format_func=lambda m: LABELS.get(m, m),
+    )
+    explainer = {method: build_explainer(method, cfg.explain)}
+    for row in manifest.rows:
+        try:
+            item = image_by_id(row.image_id, ROOT / "data")
+        except (DatasetMissingError, IndexError) as exc:
+            st.error(f"{row.image_id}: {exc}")
+            continue
+        st.markdown(
+            f"**{row.image_id}** · true: {row.true_name} · predicted: {row.predicted_name} "
+            f"({row.probability:.3f})"
+        )
+        cols = st.columns(3)
+        cols[0].image(item.image, caption="test image", width="stretch")
+        for col, (title, index) in zip(
+            cols[1:], (("predicted", row.predicted), ("true", row.true_label)), strict=True
+        ):
+            report = explain_image(
+                state.loaded, item.image, explainers=explainer, class_index=index, layer=layer
+            )
+            if method in report.explanations:
+                heat = report.explanations[method].heatmap
+                col.image(
+                    overlay(report.model_input, heat, alpha, colormap),
+                    caption=f"{title} class: {report.class_label}",
+                    width="stretch",
+                )
+            else:
+                col.error(report.errors.get(method, "no map"))
+
+
+if __name__ == "__main__":
+    main()

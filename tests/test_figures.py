@@ -2,7 +2,12 @@ import numpy as np
 from PIL import Image
 
 from explainvision.config import ExplainConfig
-from explainvision.figures import comparison_figure, save_figure
+from explainvision.figures import (
+    comparison_figure,
+    curves_figure,
+    randomization_figure,
+    save_figure,
+)
 from explainvision.pipeline import explain_image
 from helpers import tiny_loaded
 
@@ -27,3 +32,31 @@ def test_title_mentions_a_class_that_is_not_top_1():
     report = explain_image(loaded, image, cfg=cfg, k=3, class_index=other)
     fig = comparison_figure(report)
     assert "top-1 is" in fig._suptitle.get_text()
+
+
+def test_curves_figure_puts_the_area_in_the_legend(tmp_path):
+    from explainvision.metrics.deletion import Curve
+
+    x = np.linspace(0, 1, 5)
+    pair = (Curve("deletion", x, 1 - x), Curve("insertion", x, x))
+    fig = curves_figure({"gradcam": pair}, title="img0")
+    texts = [t.get_text() for t in fig.axes[0].get_legend().get_texts()]
+    assert texts == ["Grad-CAM (0.500)"]
+    assert save_figure(fig, tmp_path / "curves.png").exists()
+
+
+def test_randomization_figure_has_one_panel_per_stage(tmp_path):
+    from explainvision.explainers import build_explainer
+    from explainvision.metrics.randomization import randomization_test
+    from helpers import tiny_batch, tiny_model
+
+    model = tiny_model()
+    batch = tiny_batch()
+    result = randomization_test(
+        model, batch, build_explainer("saliency"), 0, ["fc", "features.2", "features.0"]
+    )
+    picture = np.zeros((16, 16, 3), dtype=np.uint8)
+    fig = randomization_figure(result, picture)
+    assert len(fig.axes) == 4
+    assert fig.axes[1].get_title().startswith("+ fc")
+    assert save_figure(fig, tmp_path / "rand.png").exists()

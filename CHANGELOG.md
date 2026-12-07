@@ -30,3 +30,13 @@ All notable changes to ExplainVision are listed here. The format follows
 - `explain_image`, the one pipeline function the CLI, app and eval share,
   and a side-by-side comparison figure.
 - `explainvision explain`, `explainvision layers` and `explainvision check`.
+- Deletion and insertion curves with their areas, the cascading parameter
+  randomization check with Spearman correlation, the pointing game (recorded
+  as not run without regions) and per-image runtime after a warmup.
+- CIFAR-10 and image-folder readers in a fixed order, and
+  `eval/download_cifar10.py`.
+- `eval/run_explanations.py`, which writes a run directory whose
+  `metrics.json` is reportable only for a finished run on a clean tree with
+  trained weights and complete methods.
+- `eval/build_failure_manifest.py`, the misclassification manifest capped per
+  true class in dataset order.
