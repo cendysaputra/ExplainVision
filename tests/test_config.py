@@ -113,3 +113,30 @@ def test_explain_rejects_bad_values(field, value):
 def test_full_config_carries_explain_section():
     cfg = config_from_dict({"model": TORCHVISION, "explain": {"methods": ["saliency"]}})
     assert cfg.explain.methods == ("saliency",)
+
+
+def test_eval_defaults_follow_the_plan():
+    from explainvision.config import EvalConfig
+
+    cfg = EvalConfig.from_dict(None)
+    assert cfg.steps == 20
+    assert cfg.deletion_fill == "mean"
+    assert cfg.insertion_blur_kernel % 2 == 1
+
+
+def test_eval_folder_needs_a_directory():
+    from explainvision.config import EvalConfig
+
+    with pytest.raises(ConfigError, match="image_dir"):
+        EvalConfig.from_dict({"images": "folder"})
+
+
+@pytest.mark.parametrize(
+    "field,value",
+    [("insertion_blur_kernel", 4), ("steps", 0), ("deletion_fill", "black"), ("warmup", -1)],
+)
+def test_eval_rejects_bad_values(field, value):
+    from explainvision.config import EvalConfig
+
+    with pytest.raises(ConfigError, match=field):
+        EvalConfig.from_dict({field: value})

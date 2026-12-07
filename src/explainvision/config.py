@@ -26,6 +26,7 @@ CORE_METHODS = ("gradcam", "gradcampp", "scorecam", "integrated_gradients", "sal
 OPTIONAL_METHODS = ("lime", "gradient_shap", "kernel_shap")
 ALL_METHODS = CORE_METHODS + OPTIONAL_METHODS
 IG_BASELINES = ("zeros", "blur")
+IMAGE_SOURCES = ("cifar10_test", "folder")
 
 
 class ConfigError(ValueError):
@@ -177,11 +178,74 @@ class ExplainConfig:
 
 
 @dataclass(frozen=True)
+class EvalConfig:
+    """How an evaluation run scores the maps (PLAN.md, Evaluation plan)."""
+
+    images: str = "cifar10_test"
+    image_dir: str | None = None
+    num_images: int = 100
+    deletion_fill: str = "mean"
+    insertion_blur_kernel: int = 11
+    insertion_blur_sigma: float = 5.0
+    steps: int = 20
+    randomization_images: int = 10
+    warmup: int = 2
+    seed: int = 0
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any] | None) -> EvalConfig:
+        where = "eval"
+        if data is None:
+            return cls()
+        if not isinstance(data, dict):
+            raise ConfigError(f"{where} must be a mapping")
+        _reject_unknown(data, set(cls.__dataclass_fields__), where)
+        defaults = cls()
+        images = data.get("images", defaults.images)
+        if images not in IMAGE_SOURCES:
+            raise ConfigError(f"{where}.images must be one of {', '.join(IMAGE_SOURCES)}")
+        image_dir = data.get("image_dir")
+        if images == "folder" and not image_dir:
+            raise ConfigError(f"{where}.image_dir is required when images is 'folder'")
+        if data.get("deletion_fill", defaults.deletion_fill) != "mean":
+            raise ConfigError(
+                f"{where}.deletion_fill must be 'mean': removed pixels take the dataset "
+                "mean, which is zero in the normalized tensor"
+            )
+        kernel = int(data.get("insertion_blur_kernel", defaults.insertion_blur_kernel))
+        if kernel < 1 or kernel % 2 == 0:
+            raise ConfigError(f"{where}.insertion_blur_kernel must be a positive odd number")
+        sigma = float(data.get("insertion_blur_sigma", defaults.insertion_blur_sigma))
+        if sigma <= 0:
+            raise ConfigError(f"{where}.insertion_blur_sigma must be positive")
+        counts: dict[str, int] = {}
+        for name in ("num_images", "steps", "randomization_images"):
+            counts[name] = int(data.get(name, getattr(defaults, name)))
+            if counts[name] < 1:
+                raise ConfigError(f"{where}.{name} must be at least 1")
+        warmup = int(data.get("warmup", defaults.warmup))
+        if warmup < 0:
+            raise ConfigError(f"{where}.warmup cannot be negative")
+        return cls(
+            images=images,
+            image_dir=str(image_dir) if image_dir else None,
+            insertion_blur_kernel=kernel,
+            insertion_blur_sigma=sigma,
+            warmup=warmup,
+            seed=int(data.get("seed", defaults.seed)),
+            num_images=counts["num_images"],
+            steps=counts["steps"],
+            randomization_images=counts["randomization_images"],
+        )
+
+
+@dataclass(frozen=True)
 class Config:
     """A whole config file."""
 
     model: ModelConfig
     explain: ExplainConfig = field(default_factory=ExplainConfig)
+    eval: EvalConfig = field(default_factory=EvalConfig)
     source: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
@@ -193,10 +257,11 @@ class Config:
 def config_from_dict(data: dict[str, Any], source: str | None = None) -> Config:
     if not isinstance(data, dict):
         raise ConfigError("a config file must hold a mapping at the top level")
-    _reject_unknown(data, {"model", "explain"}, "config")
+    _reject_unknown(data, {"model", "explain", "eval"}, "config")
     model = ModelConfig.from_dict(_require(data, "model", "config"))
     explain = ExplainConfig.from_dict(data.get("explain"))
-    return Config(model=model, explain=explain, source=source)
+    evaluation = EvalConfig.from_dict(data.get("eval"))
+    return Config(model=model, explain=explain, eval=evaluation, source=source)
 
 
 def load_config(path: str | Path) -> Config:
