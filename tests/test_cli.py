@@ -158,3 +158,78 @@ def test_batch_on_an_empty_folder_exits_2(tmp_path, configs_dir, capsys):
     assert code == 2
     assert "no PNG" in capsys.readouterr().err
     assert not (tmp_path / "out").exists()
+
+
+def test_methods_lists_every_method_and_marks_the_enabled_ones(configs_dir, capsys):
+    from explainvision.config import ALL_METHODS
+
+    assert main(["methods", "--config", str(configs_dir / "resnet50.yaml")]) == 0
+    lines = capsys.readouterr().out.splitlines()
+    rows = {line[1:].split()[0]: line for line in lines[1:-1]}
+    assert set(rows) == set(ALL_METHODS)
+    assert rows["gradcam"].startswith("*") and "cam" in rows["gradcam"]
+    assert rows["lime"].startswith(" ") and "optional" in rows["lime"]
+    assert "extra CAM" in rows["eigencam"]
+
+
+def test_score_prints_both_areas_per_method(tmp_path, configs_dir, capsys):
+    code = main(
+        [
+            "score",
+            str(_image(tmp_path)),
+            "--config",
+            str(configs_dir / "cifar10_cnn.yaml"),
+            "--checkpoint",
+            str(_checkpoint(tmp_path, configs_dir)),
+            "--methods",
+            "gradcam",
+            "saliency",
+        ]
+    )
+    out = capsys.readouterr().out
+    assert code == 0
+    rows = [line.split() for line in out.splitlines() if line.startswith(("gradcam", "saliency"))]
+    assert [r[0] for r in rows] == ["gradcam", "saliency"]
+    for row in rows:
+        assert 0.0 <= float(row[1]) <= 1.0 and 0.0 <= float(row[2]) <= 1.0
+    assert "lower is better" in out
+
+
+def test_classes_draws_one_panel_per_top_class(tmp_path, configs_dir, capsys):
+    out = tmp_path / "classes.png"
+    code = main(
+        [
+            "classes",
+            str(_image(tmp_path)),
+            "--config",
+            str(configs_dir / "cifar10_cnn.yaml"),
+            "--checkpoint",
+            str(_checkpoint(tmp_path, configs_dir)),
+            "--top",
+            "2",
+            "--out",
+            str(out),
+        ]
+    )
+    assert code == 0
+    assert out.is_file()
+    assert (
+        len([line for line in capsys.readouterr().out.splitlines() if line.startswith("  ")]) == 2
+    )
+
+
+def test_classes_rejects_more_classes_than_the_model_has(tmp_path, configs_dir, capsys):
+    code = main(
+        [
+            "classes",
+            str(_image(tmp_path)),
+            "--config",
+            str(configs_dir / "cifar10_cnn.yaml"),
+            "--checkpoint",
+            str(_checkpoint(tmp_path, configs_dir)),
+            "--top",
+            "11",
+        ]
+    )
+    assert code == 2
+    assert "--top must be between 1 and 10" in capsys.readouterr().err

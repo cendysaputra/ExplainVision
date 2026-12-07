@@ -84,9 +84,10 @@ class EvaluationResult:
     stages: list[str]
 
 
-def _curves(
+def image_curves(
     loaded: LoadedModel, batch: torch.Tensor, heatmap: np.ndarray, class_index: int, cfg: Config
 ) -> tuple[Curve, Curve]:
+    """Deletion and insertion curves of one map, with the config's steps and blur."""
     ev = cfg.eval
     deletion = deletion_curve(loaded.model, batch, heatmap, class_index, steps=ev.steps)
     insertion = insertion_curve(
@@ -124,7 +125,7 @@ def score_image(
         else:
             explanation = report.explanations[name]
             method.seconds = explanation.seconds
-            method.deletion, method.insertion = _curves(
+            method.deletion, method.insertion = image_curves(
                 loaded, report.batch, explanation.heatmap, report.class_index, cfg
             )
             if region is not None and not record.misclassified:
@@ -140,7 +141,7 @@ def score_image(
         )
         for name, explanation in truth.explanations.items():
             method = record.methods[name]
-            method.true_deletion, method.true_insertion = _curves(
+            method.true_deletion, method.true_insertion = image_curves(
                 loaded, truth.batch, explanation.heatmap, item.label, cfg
             )
             if region is not None:

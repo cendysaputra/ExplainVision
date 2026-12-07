@@ -101,3 +101,32 @@ def test_resnet50_loads_with_its_layer_and_checkpoint_in_the_footer(app):
     assert "layer3" in app.sidebar.selectbox[1].options
     footer = next(c.value for c in app.caption if "checkpoint:" in c.value)
     assert "IMAGENET1K" in footer
+
+
+def _class_script(app_path, tests_dir):
+    import importlib.util
+    import sys
+
+    import numpy as np
+    from PIL import Image
+
+    sys.path.insert(0, tests_dir)
+    from explainvision.explainers import build_explainer
+    from helpers import tiny_loaded
+
+    spec = importlib.util.spec_from_file_location("ev_app", app_path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    image = Image.fromarray(np.full((24, 24, 3), 100, dtype=np.uint8))
+    module.show_class_comparison(
+        tiny_loaded(), image, build_explainer("gradcam"), "features.3", "turbo", 0.5
+    )
+
+
+def test_class_comparison_draws_a_figure_and_explains_it():
+    at = AppTest.from_function(
+        _class_script, args=(str(APP), str(Path(__file__).parent)), default_timeout=120
+    )
+    at.run()
+    assert not at.exception, at.exception
+    assert any("class-discriminative" in c.value for c in at.caption)

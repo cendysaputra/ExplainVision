@@ -95,3 +95,16 @@ def test_agreement_figure_draws_both_matrices(tmp_path):
     texts = [t.get_text() for t in fig.axes[0].texts]
     assert "0.30" in texts and "n/a" in texts
     assert save_figure(fig, tmp_path / "agreement.png").is_file()
+
+
+def test_class_figure_has_a_panel_per_class(tmp_path):
+    from explainvision.explainers import build_explainer
+    from explainvision.figures import class_figure
+    from explainvision.pipeline import explain_classes
+
+    image = Image.fromarray(np.random.default_rng(2).integers(0, 255, (20, 20, 3), np.uint8))
+    reports = explain_classes(tiny_loaded(), image, build_explainer("gradcam"), top=3)
+    fig = class_figure(reports, "gradcam")
+    assert len(fig.axes) == 4
+    assert fig.axes[1].get_title().startswith(reports[0].class_label)
+    assert save_figure(fig, tmp_path / "classes.png").is_file()

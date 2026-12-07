@@ -71,3 +71,13 @@ def test_save_maps_writes_heatmap_and_raw_per_method(tmp_path):
         raw = np.load(tmp_path / "maps" / f"{name}_raw.npy")
         assert heatmap.shape == explanation.heatmap.shape
         assert raw.shape == explanation.raw.shape
+
+
+def test_explain_classes_gives_one_report_per_top_class():
+    from explainvision.explainers import build_explainer
+    from explainvision.pipeline import explain_classes
+
+    reports = explain_classes(tiny_loaded(), _image(), build_explainer("gradcam"), top=3)
+    assert len(reports) == 3
+    assert [r.class_index for r in reports] == [p.index for p in reports[0].predictions]
+    assert all(list(r.explanations) == ["gradcam"] for r in reports)
