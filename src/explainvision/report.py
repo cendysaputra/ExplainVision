@@ -128,6 +128,35 @@ def agreement_table(metrics: dict[str, Any]) -> str:
     return "\n".join(lines) + "\n"
 
 
+def sensitivity_table(metrics: dict[str, Any]) -> str:
+    """Max-sensitivity per method as a Markdown table, or ``""`` when the run did not score it."""
+    rows = [
+        (name, block)
+        for name, data in metrics.get("methods", {}).items()
+        if (block := data.get("max_sensitivity"))
+    ]
+    if not rows:
+        return ""
+    first = rows[0][1]
+    lines = [
+        "| Method | Mean worst relative change (lower is steadier) | Images |",
+        "| --- | --- | --- |",
+    ]
+    for name, block in rows:
+        lines.append(
+            f"| {LABELS.get(name, name)} "
+            f"| {_with_interval(block.get('mean_max_change'), block.get('mean_max_change_ci95'))} "
+            f"| {block.get('images')} |"
+        )
+    lines += [
+        "",
+        f"Each image was copied {first.get('samples')} times with uniform noise of half-width "
+        f"{first.get('radius')} times the input's standard deviation. A steady map is not a "
+        "faithful one: a map that ignores the input does not move at all.",
+    ]
+    return "\n".join(lines) + "\n"
+
+
 def comparison_table(runs: dict[str, dict[str, Any]], *, allow_draft: bool = False) -> str:
     """Deletion and insertion AUC per method across several runs, one column pair per run.
 
