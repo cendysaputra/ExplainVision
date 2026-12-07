@@ -287,13 +287,13 @@ Checked tasks are done in this repository. A later phase starts when the previou
 
 ### Phase 3 — Evaluation and the failure gallery
 
-- [ ] Deletion and insertion AUC, with the baseline, the grid, and the explained class stored in the JSON.
-- [ ] Cascading parameter randomization, Spearman correlation, and the saved map pairs.
-- [ ] Runtime per method on a fixed image list, warmup excluded.
-- [ ] Pointing game implemented and left unreported until a set with regions is evaluated.
-- [ ] An `eval/` entry point that writes the log, `metrics.json`, `environment.txt`, and the resolved config.
-- [ ] `"reportable": true` only for a finished run from a clean git revision.
-- [ ] The misclassification manifest for the failure gallery, capped per true class, written before heatmaps are drawn.
+- [x] Deletion and insertion AUC, with the baseline, the grid, and the explained class stored in the JSON.
+- [x] Cascading parameter randomization, Spearman correlation, and the saved map pairs.
+- [x] Runtime per method on a fixed image list, warmup excluded.
+- [x] Pointing game implemented and left unreported until a set with regions is evaluated.
+- [x] An `eval/` entry point that writes the log, `metrics.json`, `environment.txt`, and the resolved config.
+- [x] `"reportable": true` only for a finished run from a clean git revision.
+- [x] The misclassification manifest for the failure gallery, capped per true class, written before heatmaps are drawn.
 - [ ] Run the CIFAR-10 CNN evaluation and archive the directory. The README stays free of scores until that archive exists, and then it quotes the JSON.
 
 ### Phase 4 — Streamlit
