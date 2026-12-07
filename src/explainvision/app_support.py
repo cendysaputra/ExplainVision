@@ -7,6 +7,7 @@ exist are answered here.
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -14,6 +15,7 @@ import numpy as np
 
 from explainvision.config import Config, ConfigError, load_config
 from explainvision.models.base import CheckpointMissingError, LoadedModel
+from explainvision.pipeline import ImageReport
 from explainvision.utils.env import git_revision
 from explainvision.utils.manifest import Manifest, ManifestError, default_path, read_manifest
 
@@ -124,3 +126,29 @@ def gallery_state(model_name: str, manifest_path: str | Path | None = None) -> G
             f"The manifest lists no misclassified images ({manifest.scanned} scanned).",
         )
     return GalleryState(manifest)
+
+
+def report_json(report: ImageReport, *, image_name: str, model_name: str, checkpoint: str) -> str:
+    """The JSON a visitor downloads from the page: what was explained and how."""
+    summary = {
+        "image": image_name,
+        "model": model_name,
+        "checkpoint": checkpoint,
+        **report.to_dict(),
+    }
+    return json.dumps(summary, indent=2) + "\n"
+
+
+def figure_png(report: ImageReport, *, colormap: str, alpha: float) -> bytes:
+    """The side-by-side comparison figure as PNG bytes, for the download button."""
+    import io
+
+    import matplotlib.pyplot as plt
+
+    from explainvision.figures import comparison_figure
+
+    fig = comparison_figure(report, alpha=alpha, colormap=colormap)
+    buffer = io.BytesIO()
+    fig.savefig(buffer, format="png", dpi=120)
+    plt.close(fig)
+    return buffer.getvalue()
