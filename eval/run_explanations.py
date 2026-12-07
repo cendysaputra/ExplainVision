@@ -32,6 +32,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--methods", nargs="+", choices=ALL_METHODS, help="override the config")
     parser.add_argument("--num-images", type=int, help="override eval.num_images")
     parser.add_argument("--checkpoint", help="weight file for the CIFAR-10 CNN")
+    parser.add_argument("--image-dir", help="evaluate the images in this folder instead")
     return parser
 
 
@@ -41,6 +42,7 @@ def main(argv: list[str] | None = None) -> int:
         methods=tuple(args.methods) if args.methods else None,
         num_images=args.num_images,
         checkpoint=args.checkpoint,
+        image_dir=args.image_dir,
     )
     try:
         run_dir = execute(

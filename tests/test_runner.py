@@ -119,3 +119,14 @@ def test_a_failed_run_still_writes_metrics_and_says_why(config_file, tmp_path):
     assert metrics["finished"] is False
     assert metrics["reportable"] is False
     assert "the run did not finish" in metrics["not_reportable_because"]
+
+
+def test_image_dir_override_switches_the_source_to_a_folder(config_file, tmp_path):
+    from explainvision.config import load_config
+    from explainvision.runner import resolve_config
+
+    cfg = resolve_config(load_config(config_file), Overrides(image_dir="photos"))
+    assert cfg.eval.images == "folder"
+    assert cfg.eval.image_dir == "photos"
+    with pytest.raises(ValueError):
+        resolve_config(load_config(config_file), Overrides(num_images=0))

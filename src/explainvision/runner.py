@@ -41,6 +41,8 @@ class Overrides:
     methods: tuple[str, ...] | None = None
     num_images: int | None = None
     checkpoint: str | None = None
+    #: Evaluate the images in this folder instead of the configured source.
+    image_dir: str | None = None
 
 
 def resolve_config(cfg: Config, overrides: Overrides) -> Config:
@@ -51,6 +53,8 @@ def resolve_config(cfg: Config, overrides: Overrides) -> Config:
         if overrides.num_images < 1:
             raise ValueError("--num-images must be at least 1")
         evaluation = replace(evaluation, num_images=overrides.num_images)
+    if overrides.image_dir:
+        evaluation = replace(evaluation, images="folder", image_dir=overrides.image_dir)
     if overrides.checkpoint:
         model = replace(model, checkpoint=overrides.checkpoint)
     return replace(cfg, model=model, explain=explain, eval=evaluation)
