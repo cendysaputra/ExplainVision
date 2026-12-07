@@ -1,10 +1,12 @@
-"""Matplotlib figures: the side-by-side comparison of methods on one image."""
+"""Matplotlib figures: method comparison, deletion/insertion curves, sanity-check pairs."""
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from pathlib import Path
 
 import matplotlib
+import numpy as np
 
 matplotlib.use("Agg")
 
@@ -12,6 +14,8 @@ import matplotlib.pyplot as plt  # noqa: E402
 from matplotlib.figure import Figure  # noqa: E402
 
 from explainvision.explainers import LABELS  # noqa: E402
+from explainvision.metrics.deletion import Curve  # noqa: E402
+from explainvision.metrics.randomization import RandomizationResult  # noqa: E402
 from explainvision.pipeline import ImageReport  # noqa: E402
 from explainvision.utils.overlay import overlay, show_grid  # noqa: E402
 
@@ -53,6 +57,66 @@ def comparison_figure(
     if best.index != report.class_index:
         explained += f"; top-1 is {best.label}"
     fig.suptitle(title or explained, fontsize=10)
+    fig.tight_layout()
+    return fig
+
+
+def curves_figure(curves: Mapping[str, tuple[Curve, Curve]], *, title: str | None = None) -> Figure:
+    """Deletion and insertion curves of several methods on one image.
+
+    ``curves`` maps a method name to its ``(deletion, insertion)`` pair. The
+    legend carries each area, so the figure and the JSON can be checked
+    against each other.
+    """
+    fig, (left, right) = plt.subplots(1, 2, figsize=(9, 3.6))
+    for name, (deletion, insertion) in curves.items():
+        label = LABELS.get(name, name)
+        left.plot(deletion.fractions, deletion.probabilities, label=f"{label} ({deletion.auc:.3f})")
+        right.plot(
+            insertion.fractions, insertion.probabilities, label=f"{label} ({insertion.auc:.3f})"
+        )
+    left.set_title("deletion (lower area is better)", fontsize=9)
+    right.set_title("insertion (higher area is better)", fontsize=9)
+    for ax in (left, right):
+        ax.set_xlabel("fraction of pixels changed")
+        ax.set_ylabel("probability of the explained class")
+        ax.set_xlim(0, 1)
+        ax.set_ylim(0, 1.02)
+        ax.legend(fontsize=7)
+    if title:
+        fig.suptitle(title, fontsize=10)
+    fig.tight_layout()
+    return fig
+
+
+def randomization_figure(
+    result: RandomizationResult,
+    model_input: np.ndarray,
+    *,
+    colormap: str = "turbo",
+    alpha: float = 0.5,
+    title: str | None = None,
+) -> Figure:
+    """The trained map next to the map after each cascade step, with its Spearman value.
+
+    PLAN.md asks for the images beside the number, because a similarity score
+    can hide a randomized map that still looks like an edge picture.
+    """
+    columns = 1 + len(result.stages)
+    fig, axes = plt.subplots(1, columns, figsize=(2.2 * columns, 2.6), squeeze=False)
+    row = axes[0]
+    row[0].imshow(overlay(model_input, result.trained, alpha, colormap))
+    row[0].set_title("trained", fontsize=8)
+    for ax, stage in zip(row[1:], result.stages, strict=True):
+        ax.imshow(overlay(model_input, stage.heatmap, alpha, colormap))
+        rho = "flat map" if stage.constant else f"rho {stage.spearman:.2f}"
+        ax.set_title(f"+ {stage.stage}\n{rho}", fontsize=8)
+    for ax in row:
+        ax.set_xticks([])
+        ax.set_yticks([])
+    fig.suptitle(
+        title or f"{LABELS.get(result.method, result.method)}: cascading randomization", fontsize=9
+    )
     fig.tight_layout()
     return fig
 
