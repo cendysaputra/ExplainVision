@@ -9,6 +9,7 @@ PLAN.md, *Streamlit app*.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from pathlib import Path
 
 import matplotlib
@@ -17,8 +18,11 @@ matplotlib.use("Agg")
 
 import matplotlib.pyplot as plt  # noqa: E402
 import streamlit as st  # noqa: E402
+from matplotlib.figure import Figure  # noqa: E402
+from PIL import Image  # noqa: E402
 
 from explainvision.app_support import (  # noqa: E402
+    ModelState,
     agreement_rows,
     discover_configs,
     figure_png,
@@ -30,15 +34,18 @@ from explainvision.app_support import (  # noqa: E402
     notes_text,
     report_json,
 )
-from explainvision.config import ALL_METHODS, CORE_METHODS, load_config  # noqa: E402
+from explainvision.config import ALL_METHODS, CORE_METHODS, Config, load_config  # noqa: E402
 from explainvision.explainers import (  # noqa: E402
     LABELS,
+    Explainer,
     build_explainer,
     is_extra_cam,
     is_optional,
 )
+from explainvision.models.base import LoadedModel  # noqa: E402
 from explainvision.models.layers import spatial_layer_names  # noqa: E402
-from explainvision.pipeline import explain_image  # noqa: E402
+from explainvision.pipeline import ImageReport, explain_image  # noqa: E402
+from explainvision.predict import Prediction  # noqa: E402
 from explainvision.utils.image import ImageLoadError, load_image  # noqa: E402
 from explainvision.utils.overlay import overlay, show_grid  # noqa: E402
 
@@ -48,7 +55,7 @@ COLORMAPS = ("turbo", "jet", "inferno", "viridis", "magma")
 
 
 @st.cache_resource(show_spinner="Loading the model...")
-def _model_state(config_path: str, checkpoint: str):
+def _model_state(config_path: str, checkpoint: str) -> ModelState:
     return load_model_state(load_config(config_path), checkpoint or None)
 
 
@@ -64,7 +71,7 @@ def _layers(config_path: str, checkpoint: str) -> list[str]:
     return spatial_layer_names(state.loaded.model, probe)
 
 
-def _top_k_chart(predictions):
+def _top_k_chart(predictions: Sequence[Prediction]) -> Figure:
     labels = [p.label for p in predictions][::-1]
     values = [p.probability for p in predictions][::-1]
     fig, ax = plt.subplots(figsize=(4.2, 0.45 * len(labels) + 0.6))
@@ -77,7 +84,7 @@ def _top_k_chart(predictions):
     return fig
 
 
-def _method_rows(report, colormap: str, alpha: float) -> None:
+def _method_rows(report: ImageReport, colormap: str, alpha: float) -> None:
     size = report.model_input.shape[:2]
     for name, explanation in report.explanations.items():
         st.markdown(f"**{LABELS.get(name, name)}** · {explanation.seconds:.2f} s")
@@ -102,7 +109,9 @@ def _method_rows(report, colormap: str, alpha: float) -> None:
         st.error(f"{LABELS.get(name, name)} failed: {message}")
 
 
-def show_report(report, image, preprocessing: str, colormap: str, alpha: float) -> None:
+def show_report(
+    report: ImageReport, image: Image.Image, preprocessing: str, colormap: str, alpha: float
+) -> None:
     """Upload, model input and top-k side by side, then one row per method."""
     cols = st.columns(3)
     cols[0].image(image, caption="uploaded image", width="stretch")
@@ -123,7 +132,13 @@ def show_report(report, image, preprocessing: str, colormap: str, alpha: float) 
 
 
 def show_downloads(
-    report, *, image_name: str, model_name: str, checkpoint: str, colormap: str, alpha: float
+    report: ImageReport,
+    *,
+    image_name: str,
+    model_name: str,
+    checkpoint: str,
+    colormap: str,
+    alpha: float,
 ) -> None:
     """Buttons for the comparison figure and the JSON summary of this explanation."""
     stem = Path(image_name).stem or "explanation"
@@ -143,7 +158,12 @@ def show_downloads(
 
 
 def show_class_comparison(
-    loaded, image, explainer, layer: str, colormap: str, alpha: float
+    loaded: LoadedModel,
+    image: Image.Image,
+    explainer: Explainer,
+    layer: str,
+    colormap: str,
+    alpha: float,
 ) -> None:
     """One method across the top three classes, to see whether the map follows the class."""
     from explainvision.figures import class_figure
@@ -262,7 +282,15 @@ def main() -> None:
     st.caption(footer_text(state.loaded, cfg, config_path.relative_to(ROOT), layer))
 
 
-def _gallery(cfg, model_name, state, methods, layer, colormap, alpha) -> None:
+def _gallery(
+    cfg: Config,
+    model_name: str,
+    state: ModelState,
+    methods: list[str],
+    layer: str,
+    colormap: str,
+    alpha: float,
+) -> None:
     from explainvision.datasets import DatasetMissingError, image_by_id
     from explainvision.utils.manifest import default_path
 
