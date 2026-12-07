@@ -70,6 +70,13 @@ def build_parser() -> argparse.ArgumentParser:
     score.add_argument("--class", dest="class_index", type=int, help="class index to explain")
     score.add_argument("--checkpoint", type=Path, help="weight file for the CIFAR-10 CNN")
     score.add_argument(
+        "--noise",
+        type=int,
+        default=0,
+        metavar="N",
+        help="also report max-sensitivity over N noisy copies (eval.sensitivity_radius)",
+    )
+    score.add_argument(
         "--device", default="cpu", choices=DEVICE_CHOICES, help="where the model runs"
     )
 
@@ -221,6 +228,8 @@ def _cmd_batch(args: argparse.Namespace) -> int:
 
 def _cmd_score(args: argparse.Namespace) -> int:
     from explainvision.evaluation import image_curves
+    from explainvision.explainers import build_explainer
+    from explainvision.metrics.robustness import max_sensitivity
     from explainvision.models import load_model
     from explainvision.pipeline import explain_image
     from explainvision.utils.device import resolve_device
@@ -233,16 +242,34 @@ def _cmd_score(args: argparse.Namespace) -> int:
     report = explain_image(
         loaded, load_image(args.image), cfg=cfg.explain, class_index=args.class_index, k=1
     )
+    if args.noise < 0:
+        raise ValueError("--noise cannot be negative")
     print(f"class {report.class_index} ({report.class_label}), {cfg.eval.steps} steps")
-    print(f"{'method':22s} {'deletion AUC':>13s} {'insertion AUC':>14s}")
+    header = f"{'method':22s} {'deletion AUC':>13s} {'insertion AUC':>14s}"
+    print(header + (f" {'max-sensitivity':>16s}" if args.noise else ""))
     for name, explanation in report.explanations.items():
         deletion, insertion = image_curves(
             loaded, report.batch, explanation.heatmap, report.class_index, cfg
         )
-        print(f"{name:22s} {deletion.auc:13.3f} {insertion.auc:14.3f}")
+        line = f"{name:22s} {deletion.auc:13.3f} {insertion.auc:14.3f}"
+        if args.noise:
+            steadiness = max_sensitivity(
+                loaded.model,
+                build_explainer(name, cfg.explain),
+                report.batch,
+                report.class_index,
+                layer=explanation.target_layer,
+                radius=cfg.eval.sensitivity_radius,
+                samples=args.noise,
+                seed=cfg.eval.seed,
+            )
+            line += f" {steadiness.max_change:16.3f}"
+        print(line)
     for name, message in report.errors.items():
         print(f"{name:22s} failed: {message}", file=sys.stderr)
     print("one image says little; deletion: lower is better, insertion: higher is better")
+    if args.noise:
+        print("max-sensitivity: lower is steadier, which is not the same as more faithful")
     return 1 if report.errors and not report.explanations else 0
 
 
