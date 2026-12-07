@@ -1,6 +1,7 @@
 """Command-line entry point: ``explainvision`` or ``python -m explainvision``.
 
 explainvision explain photo.jpg --config configs/resnet50.yaml --out cmp.png
+explainvision explain photo.jpg --json summary.json --save-maps maps/
 explainvision layers --config configs/resnet50.yaml
 explainvision check
 explainvision app
@@ -9,6 +10,7 @@ explainvision app
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 from collections.abc import Sequence
 from dataclasses import replace
@@ -38,6 +40,10 @@ def build_parser() -> argparse.ArgumentParser:
     explain.add_argument("--out", type=Path, default=Path("explanation.png"))
     explain.add_argument(
         "--device", default="cpu", choices=DEVICE_CHOICES, help="where the model runs"
+    )
+    explain.add_argument("--json", type=Path, help="also write a JSON summary to this file")
+    explain.add_argument(
+        "--save-maps", type=Path, help="also write each map as .npy files in this directory"
     )
 
     layers = sub.add_parser("layers", help="list the layers a CAM method can read")
@@ -84,7 +90,7 @@ def _cmd_app(args: argparse.Namespace) -> int:
 def _cmd_explain(args: argparse.Namespace) -> int:
     from explainvision.figures import comparison_figure, save_figure
     from explainvision.models import load_model
-    from explainvision.pipeline import explain_image
+    from explainvision.pipeline import explain_image, save_maps
     from explainvision.utils.image import load_image
 
     cfg = load_config(args.config)
@@ -114,6 +120,20 @@ def _cmd_explain(args: argparse.Namespace) -> int:
         print(f"  {name:22s} failed: {message}", file=sys.stderr)
     fig = comparison_figure(report, alpha=explain_cfg.alpha, colormap=explain_cfg.colormap)
     print(f"saved {save_figure(fig, args.out)}")
+    if args.json:
+        summary = {
+            "image": str(args.image),
+            "model": cfg.model.name,
+            "checkpoint": loaded.checkpoint_id,
+            "device": str(loaded.device),
+            **report.to_dict(),
+        }
+        args.json.parent.mkdir(parents=True, exist_ok=True)
+        args.json.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
+        print(f"saved {args.json}")
+    if args.save_maps:
+        written = save_maps(report, args.save_maps)
+        print(f"saved {len(written)} map files in {args.save_maps}")
     return 1 if report.errors and not report.explanations else 0
 
 

@@ -82,3 +82,34 @@ def test_app_command_points_streamlit_at_the_page():
     command = app_command(8600)
     assert command[:4] == [sys.executable, "-m", "streamlit", "run"]
     assert command[-2:] == ["--server.port", "8600"]
+
+
+def test_explain_can_write_json_and_maps(tmp_path, configs_dir, capsys):
+    import json
+
+    summary = tmp_path / "out" / "summary.json"
+    maps = tmp_path / "maps"
+    code = main(
+        [
+            "explain",
+            str(_image(tmp_path)),
+            "--config",
+            str(configs_dir / "cifar10_cnn.yaml"),
+            "--checkpoint",
+            str(_checkpoint(tmp_path, configs_dir)),
+            "--methods",
+            "gradcam",
+            "--out",
+            str(tmp_path / "cmp.png"),
+            "--json",
+            str(summary),
+            "--save-maps",
+            str(maps),
+        ]
+    )
+    assert code == 0
+    data = json.loads(summary.read_text())
+    assert data["device"] == "cpu"
+    assert data["methods"]["gradcam"]["grid"] == [8, 8]
+    assert sorted(p.name for p in maps.iterdir()) == ["gradcam_heatmap.npy", "gradcam_raw.npy"]
+    assert "saved 2 map files" in capsys.readouterr().out
