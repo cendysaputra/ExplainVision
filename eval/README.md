@@ -9,6 +9,7 @@ of these, run as written, with its run directory kept.
 | `run_explanations.py` | `runs/<run-id>/`: `config.yaml`, `metrics.json`, `eval.log`, `environment.txt`, `figures/`. |
 | `build_failure_manifest.py` | `manifests/<model>_failures.json`, read by the app's gallery tab. |
 | `summarize_run.py` | Nothing; prints the README results table from one run's `metrics.json`. |
+| `compare_runs.py` | Nothing; prints deletion and insertion AUC per method for several runs side by side. |
 | `inspect_checkpoint.py` | Nothing; prints how a weight file compares with a config. |
 
 ## A run directory
@@ -80,6 +81,8 @@ python eval/run_explanations.py --config configs/resnet50.yaml --num-images 20
 python eval/run_explanations.py --config configs/cifar10_cnn.yaml --checkpoint checkpoints/cifar10_cnn.pt
 python eval/run_explanations.py --config configs/resnet50.yaml --image-dir my_photos/
 python eval/run_explanations.py --config configs/resnet50.yaml --image-dir my_photos/ --regions my_photos/boxes.json
+python eval/summarize_run.py eval/runs/<run-id>
+python eval/compare_runs.py eval/runs/<run-a> eval/runs/<run-b>
 python eval/build_failure_manifest.py --checkpoint checkpoints/cifar10_cnn.pt
 ```
 

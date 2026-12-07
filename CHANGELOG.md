@@ -91,3 +91,5 @@ All notable changes to ExplainVision are listed here. The format follows
 - Map concentration per method in every run: mean Gini coefficient,
   normalized entropy and top-10% mass, described as readability, not
   faithfulness.
+- `eval/compare_runs.py`, which prints several runs side by side, and
+  `--seed` on `eval/run_explanations.py`.
