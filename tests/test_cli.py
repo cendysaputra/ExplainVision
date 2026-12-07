@@ -295,3 +295,17 @@ def test_explain_takes_a_class_by_name_and_refuses_a_partial_one(tmp_path, confi
     assert main([*base, "--class", "auto"]) == 2
     err = capsys.readouterr().err
     assert "close: 1 'automobile'" in err
+
+
+def test_labels_lists_every_class_with_its_index(configs_dir, capsys):
+    assert main(["labels", "--config", str(configs_dir / "cifar10_cnn.yaml")]) == 0
+    rows = capsys.readouterr().out.splitlines()
+    assert len(rows) == 10
+    assert rows[3].split() == ["3", "cat"]
+
+
+def test_labels_searches_without_downloading_weights(configs_dir, capsys):
+    assert main(["labels", "tabby", "--config", str(configs_dir / "resnet50.yaml")]) == 0
+    assert capsys.readouterr().out.split() == ["281", "tabby"]
+    assert main(["labels", "no such thing", "--config", str(configs_dir / "resnet50.yaml")]) == 1
+    assert "no label contains" in capsys.readouterr().err

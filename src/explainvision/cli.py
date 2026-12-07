@@ -7,6 +7,7 @@ explainvision score photo.jpg --config configs/resnet50.yaml
 explainvision classes photo.jpg --method gradcam --top 3
 explainvision methods --config configs/resnet50.yaml
 explainvision layers --config configs/resnet50.yaml
+explainvision labels cat --config configs/resnet50.yaml
 explainvision check
 explainvision app
 """
@@ -116,6 +117,10 @@ def build_parser() -> argparse.ArgumentParser:
 
     layers = sub.add_parser("layers", help="list the layers a CAM method can read")
     layers.add_argument("--config", type=Path, default=Path("configs/resnet50.yaml"))
+
+    labels = sub.add_parser("labels", help="list the classes a model predicts, or search them")
+    labels.add_argument("query", nargs="?", help="only labels containing this text")
+    labels.add_argument("--config", type=Path, default=Path("configs/resnet50.yaml"))
 
     sub.add_parser("check", help="report the installed libraries")
 
@@ -376,6 +381,20 @@ def _cmd_layers(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_labels(args: argparse.Namespace) -> int:
+    from explainvision.models import model_labels
+    from explainvision.predict import find_labels
+
+    names = model_labels(load_config(args.config).model)
+    rows = find_labels(names, args.query) if args.query else list(enumerate(names))
+    for index, label in rows:
+        print(f"{index:5d}  {label}")
+    if args.query and not rows:
+        print(f"no label contains {args.query!r}", file=sys.stderr)
+        return 1
+    return 0
+
+
 def _cmd_check() -> int:
     from explainvision.utils.env import library_versions
 
@@ -400,6 +419,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             return _cmd_methods(args)
         if args.command == "layers":
             return _cmd_layers(args)
+        if args.command == "labels":
+            return _cmd_labels(args)
         if args.command == "check":
             return _cmd_check()
         if args.command == "app":
