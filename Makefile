@@ -8,12 +8,12 @@ dev:
 	python -m pip install -e ".[app,dev]"
 
 lint:
-	ruff check src tests
-	ruff format --check src tests
+	ruff check src tests eval
+	ruff format --check src tests eval
 
 format:
-	ruff format src tests
-	ruff check --fix src tests
+	ruff format src tests eval
+	ruff check --fix src tests eval
 
 typecheck:
 	mypy

@@ -1,0 +1,62 @@
+# The VisionClassify CIFAR-10 CNN (Krizhevsky, 2009 for the dataset).
+#
+# PIN BEFORE USE. This repository cannot see the VisionClassify code, so the
+# architecture below is a working description, not a confirmed copy. Before a
+# run is reportable, fill in:
+#   - source_commit: the VisionClassify commit that defines the CNN
+#   - checkpoint and checkpoint_sha256: the weight file and its hash
+#   - architecture (or module): matching that checkpoint layer for layer
+#   - preprocess: the normalization the checkpoint was trained with
+# `python eval/inspect_checkpoint.py <weights.pt>` prints the tensor names and
+# shapes to compare against. The loader uses strict=True, so a description
+# that does not match the weights is refused, never half-loaded.
+model:
+  name: VisionClassify CIFAR-10 CNN
+  family: cifar10_cnn
+  source_repo: https://github.com/cendysaputra/VisionClassify
+  source_commit: null
+  checkpoint: null            # e.g. checkpoints/visionclassify_cnn.pt (gitignored)
+  checkpoint_sha256: null
+  # Either an architecture description or an import path to the original
+  # class, such as `visionclassify.model:CNN` for an importable checkout.
+  architecture:
+    in_channels: 3
+    blocks:
+      - {out: 32, bn: true}
+      - {out: 32, bn: true, pool: 2}
+      - {out: 64, bn: true}
+      - {out: 64, bn: true, pool: 2}
+      - {out: 128, bn: true}
+      - {out: 128, bn: true, pool: 2}
+    head: {pooling: flatten, grid: 4, hidden: [256], dropout: 0.5}
+  # The last conv block's ReLU: 128 channels on an 8x8 grid, before the final pool.
+  target_layer: features.19
+  score: logit
+  preprocess:
+    size: 32
+    mean: [0.4914, 0.4822, 0.4465]
+    std: [0.2470, 0.2435, 0.2616]
+    center_crop: true
+    interpolation: bilinear
+  labels: [airplane, automobile, bird, cat, deer, dog, frog, horse, ship, truck]
+  randomization_stages: [classifier, features.17, features.14, features.10, features.7, features.3, features.0]
+
+explain:
+  methods: [gradcam, gradcampp, scorecam, integrated_gradients, saliency]
+  ig_steps: 50
+  ig_baseline: zeros
+  scorecam_batch_size: 64
+  seed: 0
+  colormap: turbo
+  alpha: 0.5
+
+eval:
+  images: cifar10_test
+  num_images: 100
+  deletion_fill: mean
+  insertion_blur_kernel: 5
+  insertion_blur_sigma: 1.5
+  steps: 20
+  randomization_images: 10
+  warmup: 2
+  seed: 0
