@@ -75,3 +75,24 @@ def test_eval_images_follows_the_config(fake_cifar):
     Image.new("RGB", (8, 8)).save(folder / "x.png")
     cfg = EvalConfig(images="folder", image_dir=str(folder), num_images=3)
     assert [im.image_id for im in eval_images(cfg)] == ["x.png"]
+
+
+def test_single_cifar_image_by_index_and_id(fake_cifar):
+    from explainvision.datasets import cifar10_test_image, image_by_id
+
+    item = cifar10_test_image(3, fake_cifar)
+    assert item.label == 1
+    assert item.image.getpixel((0, 0)) == (30, 0, 0)
+    assert image_by_id("cifar10_test/4", fake_cifar).label == 5
+    with pytest.raises(IndexError):
+        cifar10_test_image(5, fake_cifar)
+
+
+def test_image_by_id_reads_a_file_and_reports_a_missing_one(tmp_path):
+    from explainvision.datasets import image_by_id
+
+    path = tmp_path / "x.png"
+    Image.new("RGB", (8, 8)).save(path)
+    assert image_by_id(str(path)).label is None
+    with pytest.raises(DatasetMissingError):
+        image_by_id(str(tmp_path / "gone.png"))
