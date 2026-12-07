@@ -34,9 +34,23 @@ Deletion AUC: lower is better. Insertion AUC: higher is better. Both are for
 the predicted class; on misclassified labeled images the true-class curves
 are kept apart under `true_class_on_misclassified` and never averaged in.
 The randomization check reports a Spearman correlation per cascade stage with
-no pass threshold; the figures show the maps beside the numbers. The
-pointing game stays `not_run` because neither CIFAR-10 nor the ImageNet
-classification split has ground-truth regions.
+no pass threshold; the figures show the maps beside the numbers.
+
+The pointing game needs ground-truth regions, which neither CIFAR-10 nor the
+ImageNet classification split has, so it stays `not_run` unless a regions
+file is given with `--regions` or `eval.regions`. That file is JSON mapping an
+image id (the file name for a folder) to boxes `[x0, y0, x1, y1]` in pixels
+of the original image:
+
+```json
+{"cat.jpg": [[12, 30, 140, 200]], "two_dogs.png": [[0, 0, 64, 64], [70, 10, 90, 40]]}
+```
+
+The boxes go through the model's own resize and crop, so they line up with
+the heatmap. The map tested is the true class when the image is labeled and
+the predicted class otherwise. Each method's score is under
+`methods.<name>.pointing_game`, with the images that had no region counted
+separately. `eval.pointing_tolerance` grows each region by that many pixels.
 
 `agreement_on_image_list` is top-1 agreement with the labels on the images
 the run used. It is context for that list, not a test-set accuracy.
@@ -48,6 +62,7 @@ python eval/download_cifar10.py
 python eval/run_explanations.py --config configs/resnet50.yaml --num-images 20
 python eval/run_explanations.py --config configs/cifar10_cnn.yaml --checkpoint checkpoints/cifar10_cnn.pt
 python eval/run_explanations.py --config configs/resnet50.yaml --image-dir my_photos/
+python eval/run_explanations.py --config configs/resnet50.yaml --image-dir my_photos/ --regions my_photos/boxes.json
 python eval/build_failure_manifest.py --checkpoint checkpoints/cifar10_cnn.pt
 ```
 
