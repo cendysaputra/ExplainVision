@@ -145,6 +145,8 @@ def test_batch_on_an_empty_folder_exits_2(tmp_path, configs_dir, capsys):
         [
             "batch",
             str(tmp_path / "empty"),
+            "--out-dir",
+            str(tmp_path / "out"),
             "--config",
             str(configs_dir / "cifar10_cnn.yaml"),
             "--checkpoint",
@@ -153,3 +155,4 @@ def test_batch_on_an_empty_folder_exits_2(tmp_path, configs_dir, capsys):
     )
     assert code == 2
     assert "no PNG" in capsys.readouterr().err
+    assert not (tmp_path / "out").exists()

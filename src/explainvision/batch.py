@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass, field
+from itertools import chain
 from pathlib import Path
 from typing import Any
 
@@ -57,10 +58,14 @@ def explain_folder(
     """Explain the top class of each image in ``image_dir``, in file-name order."""
     from explainvision.figures import comparison_figure, save_figure
 
+    items = iter_folder(image_dir, limit)
+    # Read the first image before making the output folder, so a missing or
+    # empty input folder leaves nothing behind.
+    first = next(items)
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     result = BatchResult(out)
-    for item in iter_folder(image_dir, limit):
+    for item in chain([first], items):
         stem = Path(item.image_id).stem
         try:
             report = explain_image(loaded, item.image, cfg=cfg, layer=layer, k=k)
