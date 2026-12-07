@@ -93,3 +93,11 @@ All notable changes to ExplainVision are listed here. The format follows
   faithfulness.
 - `eval/compare_runs.py`, which prints several runs side by side, and
   `--seed` on `eval/run_explanations.py`.
+- `docs/architecture.md`, which maps each step of the pipeline onto its module,
+  and `docs/app.md`, which walks through the Streamlit page. Tests keep both
+  in step with the code.
+- Python 3.13 in the CI test matrix on Linux.
+
+### Changed
+
+- mypy now requires full type hints across the package and the Streamlit page.

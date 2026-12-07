@@ -99,7 +99,9 @@ ExplainVision/
 ├── docs/
 │   ├── pipeline.svg              # static pipeline figure
 │   ├── pipeline.png
-│   └── methods.md                # one section per explanation method
+│   ├── methods.md                # one section per explanation method
+│   ├── architecture.md           # which module does which step
+│   └── app.md                    # what each part of the Streamlit page does
 ├── configs/                      # cifar10_cnn, resnet50, efficientnet, mobilenet_v3, convnext
 ├── data/                         # CIFAR-10 and local images (gitignored)
 ├── checkpoints/                  # local weight files (gitignored)
@@ -120,7 +122,7 @@ ExplainVision/
 └── tests/
 ```
 
-`src/explainvision/` is the library. `eval/` holds the scripts a person runs. This README may quote a number only when one of those scripts wrote it.
+`src/explainvision/` is the library; [docs/architecture.md](docs/architecture.md) says which module does which step. `eval/` holds the scripts a person runs. This README may quote a number only when one of those scripts wrote it.
 
 ## Getting started
 
@@ -149,7 +151,7 @@ explainvision methods                 # every method, its kind, and which are on
 explainvision layers --config configs/resnet50.yaml   # layers a CAM method can read
 ```
 
-Open the demo page:
+Open the demo page. [docs/app.md](docs/app.md) walks through each control.
 
 ```bash
 explainvision app                  # or: streamlit run app/streamlit_app.py

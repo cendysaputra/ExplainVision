@@ -287,7 +287,9 @@ def _interval(values: Sequence[float], seed: int) -> list[float] | None:
     return None if interval is None else list(interval)
 
 
-def _randomization_summary(results: Sequence[RandomizationResult], stages: Sequence[str]):
+def _randomization_summary(
+    results: Sequence[RandomizationResult], stages: Sequence[str]
+) -> dict[str, Any]:
     per_stage = []
     for position, stage in enumerate(stages):
         values = [r.stages[position].spearman for r in results]

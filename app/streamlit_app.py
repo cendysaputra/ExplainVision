@@ -9,6 +9,7 @@ PLAN.md, *Streamlit app*.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from pathlib import Path
 
 import matplotlib
@@ -17,8 +18,11 @@ matplotlib.use("Agg")
 
 import matplotlib.pyplot as plt  # noqa: E402
 import streamlit as st  # noqa: E402
+from matplotlib.figure import Figure  # noqa: E402
+from PIL import Image  # noqa: E402
 
 from explainvision.app_support import (  # noqa: E402
+    ModelState,
     agreement_rows,
     discover_configs,
     figure_png,
@@ -30,15 +34,18 @@ from explainvision.app_support import (  # noqa: E402
     notes_text,
     report_json,
 )
-from explainvision.config import ALL_METHODS, CORE_METHODS, load_config  # noqa: E402
+from explainvision.config import ALL_METHODS, CORE_METHODS, Config, load_config  # noqa: E402
 from explainvision.explainers import (  # noqa: E402
     LABELS,
+    Explainer,
     build_explainer,
     is_extra_cam,
     is_optional,
 )
+from explainvision.models.base import LoadedModel  # noqa: E402
 from explainvision.models.layers import spatial_layer_names  # noqa: E402
-from explainvision.pipeline import explain_image  # noqa: E402
+from explainvision.pipeline import ImageReport, explain_image  # noqa: E402
+from explainvision.predict import Prediction  # noqa: E402
 from explainvision.utils.image import ImageLoadError, load_image  # noqa: E402
 from explainvision.utils.overlay import overlay, show_grid  # noqa: E402
 
@@ -48,23 +55,23 @@ COLORMAPS = ("turbo", "jet", "inferno", "viridis", "magma")
 
 
 @st.cache_resource(show_spinner="Loading the model...")
-def _model_state(config_path: str, checkpoint: str):
+def _model_state(config_path: str, checkpoint: str) -> ModelState:
     return load_model_state(load_config(config_path), checkpoint or None)
 
 
 @st.cache_data(show_spinner=False)
 def _layers(config_path: str, checkpoint: str) -> list[str]:
-    state = _model_state(config_path, checkpoint)
-    if not state.ready:
+    loaded = _model_state(config_path, checkpoint).loaded
+    if loaded is None:
         return []
     import torch
 
-    h, w = state.loaded.preprocessor.input_size
-    probe = torch.zeros(1, 3, h, w, device=state.loaded.device)
-    return spatial_layer_names(state.loaded.model, probe)
+    h, w = loaded.preprocessor.input_size
+    probe = torch.zeros(1, 3, h, w, device=loaded.device)
+    return spatial_layer_names(loaded.model, probe)
 
 
-def _top_k_chart(predictions):
+def _top_k_chart(predictions: Sequence[Prediction]) -> Figure:
     labels = [p.label for p in predictions][::-1]
     values = [p.probability for p in predictions][::-1]
     fig, ax = plt.subplots(figsize=(4.2, 0.45 * len(labels) + 0.6))
@@ -77,7 +84,7 @@ def _top_k_chart(predictions):
     return fig
 
 
-def _method_rows(report, colormap: str, alpha: float) -> None:
+def _method_rows(report: ImageReport, colormap: str, alpha: float) -> None:
     size = report.model_input.shape[:2]
     for name, explanation in report.explanations.items():
         st.markdown(f"**{LABELS.get(name, name)}** · {explanation.seconds:.2f} s")
@@ -102,7 +109,9 @@ def _method_rows(report, colormap: str, alpha: float) -> None:
         st.error(f"{LABELS.get(name, name)} failed: {message}")
 
 
-def show_report(report, image, preprocessing: str, colormap: str, alpha: float) -> None:
+def show_report(
+    report: ImageReport, image: Image.Image, preprocessing: str, colormap: str, alpha: float
+) -> None:
     """Upload, model input and top-k side by side, then one row per method."""
     cols = st.columns(3)
     cols[0].image(image, caption="uploaded image", width="stretch")
@@ -123,7 +132,13 @@ def show_report(report, image, preprocessing: str, colormap: str, alpha: float) 
 
 
 def show_downloads(
-    report, *, image_name: str, model_name: str, checkpoint: str, colormap: str, alpha: float
+    report: ImageReport,
+    *,
+    image_name: str,
+    model_name: str,
+    checkpoint: str,
+    colormap: str,
+    alpha: float,
 ) -> None:
     """Buttons for the comparison figure and the JSON summary of this explanation."""
     stem = Path(image_name).stem or "explanation"
@@ -143,7 +158,12 @@ def show_downloads(
 
 
 def show_class_comparison(
-    loaded, image, explainer, layer: str, colormap: str, alpha: float
+    loaded: LoadedModel,
+    image: Image.Image,
+    explainer: Explainer,
+    layer: str,
+    colormap: str,
+    alpha: float,
 ) -> None:
     """One method across the top three classes, to see whether the map follows the class."""
     from explainvision.figures import class_figure
@@ -169,7 +189,7 @@ def main() -> None:
         return
 
     with st.sidebar:
-        model_name = st.selectbox("Model", list(configs))
+        model_name = st.selectbox("Model", list(configs)) or next(iter(configs))
         config_path = configs[model_name]
         cfg = load_config(config_path)
         checkpoint = ""
@@ -196,17 +216,25 @@ def main() -> None:
         )
         layers = _layers(str(config_path), checkpoint)
         default_layer = cfg.model.target_layer
-        layer = st.selectbox(
-            "Target layer (CAM methods)",
-            layers or [default_layer],
-            index=(layers.index(default_layer) if default_layer in layers else 0),
+        layer = (
+            st.selectbox(
+                "Target layer (CAM methods)",
+                layers or [default_layer],
+                index=(layers.index(default_layer) if default_layer in layers else 0),
+            )
+            or default_layer
         )
-        k_max = state.loaded.num_classes if state.ready else 10
+        k_max = state.loaded.num_classes if state.loaded is not None else 10
         k = st.slider("Top-k", 1, min(k_max, 20), min(5, k_max))
-        colormap = st.selectbox(
-            "Colormap",
-            COLORMAPS,
-            index=COLORMAPS.index(cfg.explain.colormap) if cfg.explain.colormap in COLORMAPS else 0,
+        colormap = (
+            st.selectbox(
+                "Colormap",
+                COLORMAPS,
+                index=COLORMAPS.index(cfg.explain.colormap)
+                if cfg.explain.colormap in COLORMAPS
+                else 0,
+            )
+            or COLORMAPS[0]
         )
         alpha = st.slider("Overlay opacity", 0.0, 1.0, float(cfg.explain.alpha), 0.05)
 
@@ -214,7 +242,8 @@ def main() -> None:
 
     with explain_tab:
         upload = st.file_uploader("Upload an image", type=["png", "jpg", "jpeg", "webp"])
-        if not state.ready:
+        loaded = state.loaded
+        if loaded is None:
             st.info(state.message)
         elif upload is None:
             st.write("Upload a PNG, JPEG or WEBP image to see the prediction and the maps.")
@@ -226,31 +255,36 @@ def main() -> None:
                 image = None
             if image is not None:
                 explainers = {m: build_explainer(m, cfg.explain) for m in methods}
-                first = explain_image(state.loaded, image, explainers={}, k=k)
+                first = explain_image(loaded, image, explainers={}, k=k)
                 choices = {f"{p.label} ({p.probability:.3f})": p.index for p in first.predictions}
-                picked = st.selectbox("Class to explain", list(choices), index=0)
+                picked = st.selectbox("Class to explain", list(choices), index=0) or next(
+                    iter(choices)
+                )
                 with st.spinner("Computing heatmaps..."):
                     report = explain_image(
-                        state.loaded,
+                        loaded,
                         image,
                         explainers=explainers,
                         class_index=choices[picked],
                         layer=layer,
                         k=k,
                     )
-                show_report(report, image, state.loaded.preprocessor.name, colormap, alpha)
+                show_report(report, image, loaded.preprocessor.name, colormap, alpha)
                 if methods and st.checkbox("Compare the top classes with one method"):
-                    compared = st.selectbox(
-                        "Method to compare", methods, format_func=lambda m: LABELS.get(m, m)
+                    compared = (
+                        st.selectbox(
+                            "Method to compare", methods, format_func=lambda m: LABELS.get(m, m)
+                        )
+                        or methods[0]
                     )
                     show_class_comparison(
-                        state.loaded, image, explainers[compared], layer, colormap, alpha
+                        loaded, image, explainers[compared], layer, colormap, alpha
                     )
                 show_downloads(
                     report,
                     image_name=upload.name,
                     model_name=model_name,
-                    checkpoint=state.loaded.checkpoint_id,
+                    checkpoint=loaded.checkpoint_id,
                     colormap=colormap,
                     alpha=alpha,
                 )
@@ -262,7 +296,15 @@ def main() -> None:
     st.caption(footer_text(state.loaded, cfg, config_path.relative_to(ROOT), layer))
 
 
-def _gallery(cfg, model_name, state, methods, layer, colormap, alpha) -> None:
+def _gallery(
+    cfg: Config,
+    model_name: str,
+    state: ModelState,
+    methods: list[str],
+    layer: str,
+    colormap: str,
+    alpha: float,
+) -> None:
     from explainvision.datasets import DatasetMissingError, image_by_id
     from explainvision.utils.manifest import default_path
 
@@ -277,18 +319,19 @@ def _gallery(cfg, model_name, state, methods, layer, colormap, alpha) -> None:
         f"order, at most {manifest.cap_per_class} per true class. Checkpoint "
         f"{manifest.checkpoint_id}."
     )
-    if not state.ready:
+    loaded = state.loaded
+    if loaded is None:
         st.info(state.message)
         return
-    if manifest.checkpoint_id != state.loaded.checkpoint_id:
+    if manifest.checkpoint_id != loaded.checkpoint_id:
         st.warning(
             "The manifest was written for another checkpoint "
             f"({manifest.checkpoint_id}); the rows may not be failures of this one."
         )
-    method = st.selectbox(
-        "Method for the gallery",
-        methods or list(CORE_METHODS),
-        format_func=lambda m: LABELS.get(m, m),
+    options = methods or list(CORE_METHODS)
+    method = (
+        st.selectbox("Method for the gallery", options, format_func=lambda m: LABELS.get(m, m))
+        or options[0]
     )
     explainer = {method: build_explainer(method, cfg.explain)}
     for row in manifest.rows:
@@ -307,7 +350,7 @@ def _gallery(cfg, model_name, state, methods, layer, colormap, alpha) -> None:
             cols[1:], (("predicted", row.predicted), ("true", row.true_label)), strict=True
         ):
             report = explain_image(
-                state.loaded, item.image, explainers=explainer, class_index=index, layer=layer
+                loaded, item.image, explainers=explainer, class_index=index, layer=layer
             )
             if method in report.explanations:
                 heat = report.explanations[method].heatmap
