@@ -98,6 +98,10 @@ def _probabilities(
     return torch.cat(values).numpy()
 
 
+def _on_model_device(model: nn.Module, batch: torch.Tensor) -> torch.Tensor:
+    return batch.to(next(model.parameters()).device)
+
+
 def _check(batch: torch.Tensor, heatmap: np.ndarray) -> None:
     if batch.ndim != 4 or batch.shape[0] != 1:
         raise ValueError("expected a (1, C, H, W) batch")
@@ -118,6 +122,7 @@ def deletion_curve(
 ) -> Curve:
     """Remove the most important pixels first, filling with the mean (zero)."""
     _check(batch, heatmap)
+    batch = _on_model_device(model, batch)
     fractions = fraction_grid(steps)
     images = _mix_series(batch, torch.zeros_like(batch), pixel_order(heatmap), fractions)
     probs = _probabilities(model, images, class_index, batch_size)
@@ -137,6 +142,7 @@ def insertion_curve(
 ) -> Curve:
     """Restore the most important pixels first, starting from a blurred copy."""
     _check(batch, heatmap)
+    batch = _on_model_device(model, batch)
     fractions = fraction_grid(steps)
     blurred = gaussian_blur(batch, blur_kernel, blur_sigma)
     images = _mix_series(blurred, batch, pixel_order(heatmap), fractions)
