@@ -146,6 +146,7 @@ explainvision explain photo.jpg --config configs/convnext.yaml   # also mobilene
 explainvision explain photo.jpg --json summary.json --save-maps maps/   # top-k and timings as JSON, maps as .npy
 explainvision batch my_photos/ --config configs/resnet50.yaml --out-dir explanations/   # a figure and JSON per image
 explainvision score photo.jpg --config configs/resnet50.yaml   # deletion and insertion AUC on this one image
+explainvision score photo.jpg --noise 5   # plus how far each map moves under small input noise
 explainvision classes photo.jpg --method gradcam --top 3   # does the map move with the class?
 explainvision methods                 # every method, its kind, and which are on
 explainvision layers --config configs/resnet50.yaml   # layers a CAM method can read
