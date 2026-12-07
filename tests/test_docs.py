@@ -44,3 +44,21 @@ def test_every_package_module_is_in_the_architecture_guide():
         if path.stem not in skipped and f"explainvision.{path.stem}`" not in guide:
             missing.append(path.stem)
     assert missing == []
+
+
+@pytest.mark.parametrize(
+    "label",
+    [
+        "How much do the methods agree?",
+        "Compare the top classes with one method",
+        "Download figure (PNG)",
+        "Download summary (JSON)",
+        "Target layer (CAM methods)",
+        "Overlay opacity",
+    ],
+)
+def test_the_app_guide_uses_the_labels_on_the_page(label):
+    page = (ROOT / "app" / "streamlit_app.py").read_text(encoding="utf-8")
+    guide = (ROOT / "docs" / "app.md").read_text(encoding="utf-8")
+    assert label in page
+    assert label in guide
