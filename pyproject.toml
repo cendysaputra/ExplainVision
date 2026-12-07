@@ -64,6 +64,10 @@ ignore_missing_imports = true
 warn_unused_ignores = true
 warn_redundant_casts = true
 check_untyped_defs = true
+# Every function in the package carries full type hints; the metric code a
+# reported number rests on is no exception.
+disallow_untyped_defs = true
+disallow_incomplete_defs = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -71,16 +75,3 @@ addopts = "-q"
 markers = [
     "pretrained: needs torchvision pretrained weights downloaded from the internet",
 ]
-
-# The metric code is what a reported number rests on, so it must be fully typed.
-[[tool.mypy.overrides]]
-module = [
-    "explainvision.metrics.*",
-    "explainvision.report",
-    "explainvision.regions",
-    "explainvision.evaluation",
-    "explainvision.runner",
-    "explainvision.batch",
-]
-disallow_untyped_defs = true
-disallow_incomplete_defs = true
